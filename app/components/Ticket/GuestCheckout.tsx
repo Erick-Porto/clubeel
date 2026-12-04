@@ -62,6 +62,8 @@ import {
 } from "../../../services/ticket-api";
 import {
     COUPON_REASONS,
+    capCouponPreview,
+    couponRefusalText,
     EVENT_RELOAD_REASONS,
     SEAT_REASONS,
     closedTypeText,
@@ -391,7 +393,7 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         const seatAt = (i: number) => (i >= slots.length ? cart.seats[i - slots.length] : undefined);
 
         if (COUPON_REASONS.has(reason)) {
-            couponText = text;
+            couponText = couponRefusalText(result, event.days);
             return { fields, seats, coupon: couponText };
         }
         // Erros de campo do Laravel ("buyer.email", "tickets.0.holder_cpf").
@@ -611,7 +613,7 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         );
     };
 
-    const preview: PreviewLine[] = [
+    const preview: PreviewLine[] = capCouponPreview([
         ...slots.map((slot, index) => {
             const type = typeById.get(slot.typeId);
             const price = type ? priceFor(type.lot, "guest") ?? 0 : 0;
@@ -633,7 +635,7 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
                 discount: couponPreviewDiscount(coupon, seat.typeId, seat.price, "guest"),
             };
         }),
-    ];
+    ], coupon);
     const total = quoteTotal(
         quoteState,
         quoteKey,

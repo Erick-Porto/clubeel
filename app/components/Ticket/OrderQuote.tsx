@@ -7,7 +7,10 @@
  * lotação, "um por CPF") sem gravar nada e sem prender lugar nem estoque. O
  * checkout chama com debounce (400 ms depois da última mudança; a Lara aceita
  * 30 por minuto) e:
- * - mostra as linhas por tipo e lote, o desconto do cupom e o total;
+ * - mostra as linhas por tipo e lote, o desconto do cupom e o total; o
+ *   desconto é POR LINHA ("de R$ 80,00 por R$ 40,00"): com o limite de
+ *   ingressos com desconto por compra, alguns itens vêm com
+ *   `discount_amount: 0` e aparecem "sem desconto";
  * - marca a recusa no lugar certo (a pessoa, o ingresso, o lugar, o cupom),
  *   com o mesmo `reason`/`context` do pedido;
  * - só libera "Reservar e pagar" com o `quote` sem recusa.
@@ -172,17 +175,27 @@ export function QuoteSummary({ event, state, quoteKey, preview, emptyHint, incom
                                 <span>
                                     {line.count > 1 && <strong>{line.count}× </strong>}
                                     {line.label}
+                                    {/* [cupom] Com o limite por compra, o ingresso a mais sai pelo preço cheio. */}
+                                    {shown.discount_total > 0 && line.list <= line.amount && (
+                                        <span className={style.hint}> · sem desconto</span>
+                                    )}
                                 </span>
-                                <span>
-                                    {line.list > line.amount && <span className={style.strike}>{formatBRL(line.list)}</span>}
-                                    {formatBRL(line.amount)}
-                                </span>
+                                {line.list > line.amount ? (
+                                    <span>
+                                        <span className={style.hint}>de </span>
+                                        <span className={style.strike}>{formatBRL(line.list)}</span>
+                                        <span className={style.hint}>por </span>
+                                        {formatBRL(line.amount)}
+                                    </span>
+                                ) : (
+                                    <span>{formatBRL(line.amount)}</span>
+                                )}
                             </li>
                         ))}
                         {shown.discount_total > 0 && (
                             <li className={`${style.summaryLine} ${style.discount}`}>
-                                <span>Desconto{shown.coupon_code ? ` (cupom ${shown.coupon_code})` : ""}</span>
-                                <span>− {formatBRL(shown.discount_total)}</span>
+                                <span>Você economiza{shown.coupon_code ? ` (cupom ${shown.coupon_code})` : ""}</span>
+                                <span>{formatBRL(shown.discount_total)}</span>
                             </li>
                         )}
                     </ul>

@@ -415,6 +415,36 @@ export function couponFitsBuyer(coupon: CouponPreview, kind: BuyerKind): boolean
 }
 
 /**
+ * [cupom] Os limites do cupom, para mostrar junto dele: "50% em 1 ingresso por
+ * compra · 1 uso por pessoa". Vazio sem limite. Se a conta já usou o cupom, só
+ * o `quote`/pedido sabe (o `coupon-check` não sabe quem compra).
+ */
+export function couponLimitsText(coupon: CouponPreview): string {
+    const parts: string[] = [];
+    const n = coupon.tickets_per_order;
+    if (n !== null) parts.push(`${coupon.label} em ${n} ingresso${n === 1 ? "" : "s"} por compra`);
+    const uses = coupon.per_account;
+    if (uses !== null) parts.push(`${uses} uso${uses === 1 ? "" : "s"} por pessoa`);
+    return parts.join(" · ");
+}
+
+/**
+ * [cupom] PRÉVIA do limite de ingressos com desconto por compra: só os
+ * primeiros ingressos com desconto (na ordem do pedido) o mantêm. O que vale é
+ * o `discount_amount` do `quote`/pedido.
+ */
+export function capCouponPreview<T extends { discount: number }>(lines: T[], coupon: CouponPreview | null): T[] {
+    const limit = coupon?.tickets_per_order ?? null;
+    if (limit === null) return lines;
+    let used = 0;
+    return lines.map((line) => {
+        if (line.discount <= 0) return line;
+        used += 1;
+        return used <= limit ? line : { ...line, discount: 0 };
+    });
+}
+
+/**
  * PRÉVIA do desconto num ingresso (o que vale é o `discount_amount` do pedido):
  * porcentagem do preço do lote ou valor fixo, nunca abaixo de zero, só nos
  * tipos da lista do cupom.
@@ -551,6 +581,7 @@ const REASON_TITLES: Record<string, string> = {
     coupon_invalid: "Cupom inválido",
     coupon_not_applicable: "Esse cupom não vale para este pedido",
     coupon_exhausted: "Cupom esgotado",
+    coupon_account_limit: "Você já usou este cupom",
     access_code_invalid: "Código incorreto",
     access_code_expired: "Este código não vale mais",
     access_expired: "Seu acesso venceu",
@@ -586,6 +617,7 @@ const REASON_FALLBACKS: Record<string, string> = {
     map_not_found: "O mapa saiu de venda. Atualizamos o evento.",
     seat_captive: "Atualizamos o mapa: escolha outro lugar.",
     session_closed: "Atualizamos o evento e tiramos esse ingresso do pedido.",
+    coupon_account_limit: "Remova o cupom para seguir sem ele.",
 };
 
 export interface TicketFlash {
@@ -619,6 +651,11 @@ export function refusalFlash(failure: TicketFailure, fallbackTitle = "Não deu c
         const left = failure.context.remaining;
         title = `Este cupom vale para mais ${left} ingresso${left === 1 ? "" : "s"}`;
     }
+    // [cupom] A conta (CPF de quem compra) já usou o cupom as vezes que ele permite.
+    if (reason === "coupon_account_limit") {
+        const times = Number(failure.context.per_account);
+        if (Number.isInteger(times) && times > 1) title = `Você já usou este cupom as ${times} vezes que ele permite`;
+    }
     // [cativas] `seat_captive`: o texto é sempre o do site — a mensagem da Lara
     // pode dizer que é cativa, e quem não é o dono não precisa saber.
     const text =
@@ -633,7 +670,18 @@ export function isSilent(failure: TicketFailure): boolean {
     return failure.kind === "unauthorized";
 }
 
-export const COUPON_REASONS = new Set(["coupon_invalid", "coupon_not_applicable", "coupon_exhausted"]);
+export const COUPON_REASONS = new Set(["coupon_invalid", "coupon_not_applicable", "coupon_exhausted", "coupon_account_limit"]);
+
+/**
+ * O texto da recusa do cupom, no campo do cupom. No `coupon_account_limit` o
+ * texto é sempre o do site ("Você já usou este cupom. Remova…"): a pessoa
+ * precisa saber que dá para seguir sem ele.
+ */
+export function couponRefusalText(failure: TicketFailure, days: TicketEventDay[] = []): string {
+    const flash = refusalFlash(failure, "", days);
+    if (failure.reason === "coupon_account_limit") return `${flash.title}. ${REASON_FALLBACKS.coupon_account_limit}`;
+    return flash.text || flash.title;
+}
 
 /** Recusas em que o evento mudou (lote, estoque, janela): relê o evento. */
 export const EVENT_RELOAD_REASONS = new Set([

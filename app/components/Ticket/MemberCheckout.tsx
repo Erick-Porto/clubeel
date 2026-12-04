@@ -56,6 +56,8 @@ import {
 } from "../../../services/ticket-api";
 import {
     COUPON_REASONS,
+    capCouponPreview,
+    couponRefusalText,
     EVENT_RELOAD_REASONS,
     SEAT_REASONS,
     couponPreviewDiscount,
@@ -246,7 +248,8 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                 discount: couponPreviewDiscount(coupon, seat.typeId, seat.price, "member"),
             });
         }
-        return { items, owners, lines, entryCount };
+        // [cupom] Prévia do limite de ingressos com desconto por compra (os primeiros do pedido).
+        return { items, owners, lines: capCouponPreview(lines, coupon), entryCount };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- `personBlocked` só lê `event` e a pessoa
     }, [title, picks, event, coupon, cart.seats, seatHolders]);
 
@@ -286,7 +289,7 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
         const flash = refusalFlash(refusal, "", event.days);
         const text = flash.text || flash.title;
         if (COUPON_REASONS.has(reason)) {
-            marks.coupon = text;
+            marks.coupon = couponRefusalText(refusal, event.days);
             return marks;
         }
         if (reason === "seat_taken" && Array.isArray(refusal.context.seat_ids)) {
@@ -343,7 +346,7 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
 
             const reason = result.reason ?? "";
             if (COUPON_REASONS.has(reason)) {
-                setCouponError(refusalFlash(result).text || refusalFlash(result).title);
+                setCouponError(couponRefusalText(result, event.days));
                 return;
             }
             // [sessões] A sessão da diária terminou: o tipo sai das escolhas (e o evento é relido abaixo).

@@ -161,6 +161,10 @@ export interface CouponPreview {
     /** `null` = vale para todos os tipos. */
     type_ids: number[] | null;
     ends_at: string | null;
+    /** [cupom] Compras com o cupom por conta (CPF de quem compra); `null` = sem limite. */
+    per_account: number | null;
+    /** [cupom] Ingressos com desconto por compra (os primeiros do pedido); `null` = todos. */
+    tickets_per_order: number | null;
 }
 
 /** [v3] Pessoa do título do sócio logado. O CPF vem mascarado; o pedido vai pela `ref`. */
@@ -678,7 +682,15 @@ function toCoupon(raw: unknown): CouponPreview {
         audience: String(obj.audience ?? "all"),
         type_ids: Array.isArray(obj.type_ids) ? obj.type_ids.map((id) => toNumber(id)) : null,
         ends_at: toStringOrNull(obj.ends_at),
+        per_account: positiveOrNull(obj.per_account),
+        tickets_per_order: positiveOrNull(obj.tickets_per_order),
     };
+}
+
+/** Limite do cupom: inteiro positivo, ou `null` (sem limite). */
+function positiveOrNull(value: unknown): number | null {
+    const n = Number(value);
+    return value !== null && value !== undefined && Number.isInteger(n) && n > 0 ? n : null;
 }
 
 function toPerson(raw: unknown): TitlePerson {
