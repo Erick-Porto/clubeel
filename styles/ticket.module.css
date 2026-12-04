@@ -1079,6 +1079,14 @@
 }
 .seatOff text { fill: var(--ink-3); }
 
+/* [mesa reservada] Guardada na Lara (matrícula ou não sócio): sem clique. */
+.seatReserved ellipse, .seatReserved rect {
+  fill: var(--subtle);
+  stroke: var(--ink-3);
+  stroke-width: 2;
+}
+.seatReserved text { fill: var(--ink-2); }
+
 /* Acabou de ser reservado por outra pessoa (recusa `seat_taken`). */
 .seatTaken ellipse, .seatTaken rect {
   fill: rgb(var(--danger-soft-rgb));
@@ -1086,7 +1094,7 @@
 }
 .seatTaken text { fill: rgb(var(--danger-rgb)); }
 
-/* [cativas] A cativa da matrícula de quem está logado: livre e em destaque. */
+/* [mesa reservada] A mesa reservada da matrícula de quem está logado: livre e em destaque. */
 .seatMine ellipse, .seatMine rect {
   fill: rgb(var(--star-rgb) / .28);
   stroke: rgb(var(--star-rgb));
@@ -1119,6 +1127,7 @@
 .swatch.seatHeld { background: rgb(var(--warn-soft-rgb)); border-color: rgb(var(--warn-rgb)); }
 .swatch.seatSold { background: var(--line-strong); border-color: var(--ink-3); }
 .swatch.seatOff { background: var(--subtle); border-color: var(--line); border-style: dashed; }
+.swatch.seatReserved { background: var(--subtle); border-color: var(--ink-3); }
 .swatch.seatMine { background: rgb(var(--star-rgb) / .28); border-color: rgb(var(--star-rgb)); }
 
 /* O ingresso do lugar no pedido: o lugar em destaque. */

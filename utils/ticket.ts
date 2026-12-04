@@ -242,7 +242,7 @@ export function seatBlockTitle(event: Pick<TicketEvent, "maps">): string {
 export const SEAT_NOT_ENTRY = "Não é entrada: cada pessoa compra a própria entrada à parte.";
 
 /**
- * [cativas] "sáb., 13/02 às 18:00" — quando as cativas não compradas viram lugar
+ * [mesa reservada] "sáb., 13/02 às 18:00" — quando as mesas reservadas não compradas viram lugar
  * comum. `null` sem prazo ou se o prazo já passou (aí a Lara já liberou).
  */
 export function captiveReleaseText(iso: string | null, now = Date.now()): string | null {
@@ -591,7 +591,7 @@ const REASON_TITLES: Record<string, string> = {
     seat_taken: "Esse lugar acabou de ser reservado",
     day_required: "Não foi possível abrir o mapa",
     map_not_found: "Mapa não encontrado",
-    seat_captive: "Esse lugar está indisponível",
+    seat_captive: "Essa mesa está reservada",
     session_closed: "Esta sessão já terminou",
 };
 
@@ -656,10 +656,10 @@ export function refusalFlash(failure: TicketFailure, fallbackTitle = "Não deu c
         const times = Number(failure.context.per_account);
         if (Number.isInteger(times) && times > 1) title = `Você já usou este cupom as ${times} vezes que ele permite`;
     }
-    // [cativas] `seat_captive`: o texto é sempre o do site — a mensagem da Lara
-    // pode dizer que é cativa, e quem não é o dono não precisa saber.
+    // [mesa reservada] `seat_captive` mostra a mensagem da Lara ("O lugar M12 é
+    // uma mesa reservada até 20/12/2026. Escolha outro no mapa.").
     const text =
-        failure.error && failure.kind !== "server" && reason !== "seat_captive"
+        failure.error && failure.kind !== "server"
             ? failure.error
             : REASON_FALLBACKS[reason] ?? failure.error;
     return { tone: failure.kind === "rule" ? "neutral" : "alert", title, text: text ?? "" };

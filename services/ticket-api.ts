@@ -200,7 +200,7 @@ export interface SeatMapArea {
 
 /**
  * `free` (pode escolher), `held` (alguém está pagando), `sold`, `unavailable`,
- * `captive` (mesa cativa de outra matrícula, ainda não liberada).
+ * `captive` (mesa reservada na Lara para outra matrícula ou um não sócio, ainda não liberada).
  */
 export type SeatStatus = "free" | "held" | "sold" | "unavailable" | "captive" | string;
 
@@ -219,9 +219,9 @@ export interface SeatMapSeat {
     status: SeatStatus;
     /** O tipo que vende o lugar no dia (o preço é o do lote dele). */
     type_id: number | null;
-    /** [cativas] Cativa ainda guardada para uma matrícula (de quem for). */
+    /** [mesa reservada] Mesa ainda guardada para uma matrícula ou um não sócio (de quem for). */
     captive: boolean;
-    /** [cativas] A cativa é da matrícula do sócio logado (só no mapa do sócio; vem `free`). */
+    /** [mesa reservada] A mesa reservada é da matrícula do sócio logado (só no mapa do sócio; vem `free`). */
     captive_mine: boolean;
 }
 
@@ -244,7 +244,7 @@ export interface SeatMap {
     day: OrderTicketDay | null;
     /** Segundos até reler o mapa. */
     refresh_after: number;
-    /** [cativas] Quando as cativas não compradas viram lugar comum (`null` = sem prazo). Só informativo. */
+    /** [mesa reservada] Quando as mesas reservadas não compradas viram lugar comum (`null` = sem prazo). Só informativo. */
     captive_release_at: string | null;
     areas: SeatMapArea[];
     types: SeatMapType[];
@@ -925,9 +925,9 @@ export async function fetchEvent(eventId: number): Promise<TicketResult<TicketEv
  * evento de vários dias (o `day_id` do tipo): sem ele, 422 `day_required`.
  * Mapa que nenhum tipo à venda usa: 404 `map_not_found`.
  *
- * [cativas] `asMember`: o sócio logado lê a rota `/member` (com o Session), em
- * que a cativa da matrícula dele vem `free` com `captive_mine`. Visitante e não
- * sócio leem a pública, em que toda cativa guardada vem `captive`.
+ * [mesa reservada] `asMember`: o sócio logado lê a rota `/member` (com o Session), em
+ * que a mesa reservada da matrícula dele vem `free` com `captive_mine`. Visitante e não
+ * sócio leem a pública, em que toda mesa reservada vem `captive`.
  */
 export async function fetchSeatMap(
     eventId: number,

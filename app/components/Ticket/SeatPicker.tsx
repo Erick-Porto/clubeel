@@ -15,11 +15,14 @@
  * visível ele é relido a cada `refresh_after` segundos; se um lugar escolhido
  * deixou de estar livre, sai do carrinho com o aviso.
  *
- * [cativas] Mesa cativa: guardada para uma matrícula até a liberação. O site
- * não sabe de quem é — a Lara diz em cada lugar. O sócio logado lê o mapa pela
- * rota do sócio, em que a cativa da matrícula dele vem livre (`captive_mine`) e
- * aparece em destaque. A cativa de outra matrícula (`captive`) aparece só como
- * "Indisponível": quem não é o dono não precisa saber que é cativa.
+ * [mesa reservada] Mesa guardada na Lara para uma matrícula ou para um não
+ * sócio (só pelo nome) até a liberação. No site o nome é sempre "mesa
+ * reservada" (os campos continuam `captive*`). O site não sabe de quem é — a
+ * Lara diz em cada lugar. O sócio logado lê o mapa pela rota do sócio, em que a
+ * mesa reservada da matrícula dele vem livre (`captive_mine`) e aparece em
+ * destaque. As outras (`captive`, inclusive a de não sócio, que se compra no
+ * balcão) aparecem como "Mesa reservada", sem clique, com "libera em {data}"
+ * quando há prazo. Não se diz para quem.
  */
 
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
@@ -76,8 +79,10 @@ export interface SeatPick {
 }
 
 export const SEAT_TAKEN_TEXT = "Esse lugar acabou de ser reservado. Escolha outro.";
-// [cativas] Sem dizer que é cativa: para os outros, o lugar está só indisponível.
-export const SEAT_CAPTIVE_TEXT = "Esse lugar está indisponível. Escolha outro.";
+// [mesa reservada] Recusa `seat_captive` (sem a mensagem da Lara) e mesa que ficou reservada no mapa relido.
+export const SEAT_CAPTIVE_TEXT = "Essa é uma mesa reservada. Escolha outro lugar.";
+/** [bloqueio] Lugar escolhido que deixou de estar à venda (sem motivo). */
+export const SEAT_OFF_TEXT = "Esse lugar está indisponível. Escolha outro.";
 
 interface SheetState {
     mapId: number;
@@ -151,14 +156,14 @@ export function useSeatCart() {
                 if (first) openMap(first.mapId, first.dayId, ids, SEAT_TAKEN_TEXT);
                 return;
             }
-            // [cativas] Cativa de outra matrícula: o mapa relido já a mostra
-            // indisponível. Não se diz que é cativa.
+            // [mesa reservada] O mapa relido já a mostra reservada; a mensagem
+            // da Lara ("…é uma mesa reservada até 20/12/2026…") vai no aviso.
             if (reason === "seat_captive") {
                 const seatId = Number(failure.context.seat_id);
                 const pick = seats.find((item) => item.seatId === seatId) ?? byIndex;
                 if (pick) {
                     removeMany([pick.seatId]);
-                    openMap(pick.mapId, pick.dayId, [], SEAT_CAPTIVE_TEXT);
+                    openMap(pick.mapId, pick.dayId, [], failure.error && failure.kind !== "server" ? failure.error : SEAT_CAPTIVE_TEXT);
                 }
                 return;
             }
@@ -345,11 +350,12 @@ export function SeatSection({ event, kind, cart, max, renderHolder, errors, disa
 
 const STATUS_TEXT: Record<string, string> = {
     free: "Livre",
-    held: "Reservado — alguém está pagando",
+    // "Em pagamento", e não "reservado": "Mesa reservada" é a guardada na Lara.
+    held: "Em pagamento — alguém está pagando",
     sold: "Vendido",
     unavailable: "Indisponível",
-    // [cativas] Cativa de outra matrícula: para quem vê, só indisponível.
-    captive: "Indisponível",
+    // [mesa reservada] De outra matrícula ou de um não sócio: sem dizer de quem.
+    captive: "Mesa reservada",
 };
 
 const AREA_COLORS = new Set(["stage", "water", "green", "service", "warn"]);
@@ -386,7 +392,7 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
     }, [picks]);
 
     const load = useCallback(async () => {
-        // [cativas] O sócio lê o mapa dele (a cativa da matrícula vem livre).
+        // [mesa reservada] O sócio lê o mapa dele (a mesa reservada da matrícula vem livre).
         const result = await fetchSeatMap(event.id, mapId, dayId, kind === "member");
         if (!result.ok) {
             // Com o mapa já na tela, uma releitura que falhou só espera a próxima.
@@ -405,7 +411,13 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
             setTaken((current) => [...new Set([...current, ...lost])]);
             // [bloqueio] Mesa bloqueada para o site (inclusive por período, que
             // começa sozinho) vem `unavailable`: não foi "reservada". Sem motivo.
-            setNotice(lostSeats.some((seat) => seat.status === "sold" || seat.status === "held") ? SEAT_TAKEN_TEXT : SEAT_CAPTIVE_TEXT);
+            setNotice(
+                lostSeats.some((seat) => seat.status === "sold" || seat.status === "held")
+                    ? SEAT_TAKEN_TEXT
+                    : lostSeats.some((seat) => seat.status === "captive")
+                      ? SEAT_CAPTIVE_TEXT
+                      : SEAT_OFF_TEXT
+            );
         }
         return result.data;
     }, [event.id, mapId, dayId, kind, onLost]);
@@ -518,11 +530,13 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
     const release = captiveReleaseText(map?.captive_release_at ?? null);
     const isMine = (seat: SeatMapSeat) => seat.captive_mine && seat.status === "free";
     const myCaptives = map?.seats.filter(isMine) ?? [];
+    const hasReserved = map?.seats.some((seat) => seat.status === "captive") ?? false;
 
     const seatStatusText = (seat: SeatMapSeat) => {
-        if (isPicked(seat.id)) return isMine(seat) ? "Escolhido · sua mesa cativa" : "Escolhido";
+        if (isPicked(seat.id)) return isMine(seat) ? "Escolhido · sua mesa reservada" : "Escolhido";
         if (taken.includes(seat.id) && seat.status !== "free") return "Acabou de ser reservado";
-        if (isMine(seat)) return `Sua mesa cativa${release ? ` — garanta até ${release}` : ""}`;
+        if (isMine(seat)) return `Sua mesa reservada${release ? ` — garanta até ${release}` : ""}`;
+        if (seat.status === "captive") return `Mesa reservada${release ? ` · libera em ${release}` : ""}`;
         const type = typeOf(seat);
         if (seat.status === "free" && kind === "guest" && type && isMembersOnly(type.lot)) return "Só para sócios";
         if (seat.status === "free" && priceOf(seat) === null) return "Indisponível";
@@ -638,7 +652,9 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
                                               ? style.seatHeld
                                               : seat.status === "sold"
                                                 ? style.seatSold
-                                                : style.seatOff;
+                                                : seat.status === "captive"
+                                                  ? style.seatReserved
+                                                  : style.seatOff;
                                     const interactive = picked || canPick;
                                     const name = seatName(typeOf(seat)?.name ?? "", seat.label);
                                     return (
@@ -699,7 +715,7 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
                         {notice && <p className={style.seatNotice}>{notice}</p>}
                         {myCaptives.length > 0 && (
                             <p className={style.seatMineNote}>
-                                <FontAwesomeIcon icon={faStar} /> Sua mesa cativa:{" "}
+                                <FontAwesomeIcon icon={faStar} /> Sua mesa reservada:{" "}
                                 {myCaptives.map((seat) => seatName(typeOf(seat)?.name ?? "", seat.label)).join(", ")}
                                 {release ? ` — garanta até ${release}` : ""}.
                             </p>
@@ -719,11 +735,14 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
                     <ul className={style.seatLegend} aria-label="Legenda">
                         <li><span className={`${style.swatch} ${style.seatFree}`} /> Livre</li>
                         <li><span className={`${style.swatch} ${style.seatPicked}`} /> Escolhido</li>
-                        <li><span className={`${style.swatch} ${style.seatHeld}`} /> Reservado</li>
+                        <li><span className={`${style.swatch} ${style.seatHeld}`} /> Em pagamento</li>
                         <li><span className={`${style.swatch} ${style.seatSold}`} /> Vendido</li>
                         <li><span className={`${style.swatch} ${style.seatOff}`} /> Indisponível</li>
+                        {hasReserved && (
+                            <li><span className={`${style.swatch} ${style.seatReserved}`} /> Mesa reservada</li>
+                        )}
                         {myCaptives.length > 0 && (
-                            <li><span className={`${style.swatch} ${style.seatMine}`} /> Sua mesa cativa</li>
+                            <li><span className={`${style.swatch} ${style.seatMine}`} /> Sua mesa reservada</li>
                         )}
                     </ul>
                     <div className={style.rowBetween}>

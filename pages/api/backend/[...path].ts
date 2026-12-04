@@ -162,7 +162,7 @@ const AUTHENTICATED_ENDPOINTS: RegExp[] = [
     /^tickets\/events\/\d+\/orders$/,
     /^tickets\/my-orders$/,
     /^tickets\/orders\/\d+$/,
-    // Mapa visto pelo sócio: a cativa da matrícula dele (do Session) vem livre.
+    // Mapa visto pelo sócio: a mesa reservada da matrícula dele (do Session) vem livre.
     /^tickets\/events\/\d+\/maps\/\d+\/member$/,
     // [v10] Total do pedido do sócio antes de criar (mesmo corpo do `orders`).
     /^tickets\/events\/\d+\/quote$/,
