@@ -162,12 +162,14 @@ export function useSeatCart() {
                 }
                 return;
             }
+            // [bloqueio] `seat_not_found` também é a mesa bloqueada para o site:
+            // a mensagem da Lara ("O lugar M12 não está à venda.") vai no mapa relido.
             if (reason === "seat_not_found" || reason === "seat_wrong_type") {
                 const seatId = Number(failure.context.seat_id);
                 const pick = seats.find((item) => item.seatId === seatId) ?? byIndex;
                 if (pick) {
                     removeMany([pick.seatId]);
-                    openMap(pick.mapId, pick.dayId);
+                    openMap(pick.mapId, pick.dayId, [], failure.error && failure.kind !== "server" ? `${failure.error} Escolha outro.` : null);
                 }
                 return;
             }
@@ -393,14 +395,17 @@ function SeatMapSheet({ event, kind, mapId, dayId, justTaken, initialNotice, pic
         }
         setError(null);
         setMap(result.data);
-        const lost = picksRef.current
+        const lostSeats = picksRef.current
             .filter((pick) => pick.mapId === mapId && pick.dayId === dayId)
-            .filter((pick) => result.data.seats.find((seat) => seat.id === pick.seatId)?.status !== "free")
-            .map((pick) => pick.seatId);
+            .map((pick) => result.data.seats.find((seat) => seat.id === pick.seatId) ?? { id: pick.seatId, status: "unavailable" })
+            .filter((seat) => seat.status !== "free");
+        const lost = lostSeats.map((seat) => seat.id);
         if (lost.length > 0) {
             onLost(lost);
             setTaken((current) => [...new Set([...current, ...lost])]);
-            setNotice(SEAT_TAKEN_TEXT);
+            // [bloqueio] Mesa bloqueada para o site (inclusive por período, que
+            // começa sozinho) vem `unavailable`: não foi "reservada". Sem motivo.
+            setNotice(lostSeats.some((seat) => seat.status === "sold" || seat.status === "held") ? SEAT_TAKEN_TEXT : SEAT_CAPTIVE_TEXT);
         }
         return result.data;
     }, [event.id, mapId, dayId, kind, onLost]);

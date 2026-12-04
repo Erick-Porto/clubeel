@@ -300,6 +300,11 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
             marks.seats[Number(refusal.context.seat_id)] = SEAT_CAPTIVE_TEXT;
             return marks;
         }
+        // [bloqueio] Mesa bloqueada para o site: `seat_not_found` com `context.seat_id` e a mensagem da Lara.
+        if (reason === "seat_not_found" && Number.isInteger(Number(refusal.context.seat_id))) {
+            marks.seats[Number(refusal.context.seat_id)] = text;
+            return marks;
+        }
         const index = Number(refusal.context.index);
         const owner = Number.isInteger(index) ? owners[index] : undefined;
         if (owner?.startsWith("seat:")) {

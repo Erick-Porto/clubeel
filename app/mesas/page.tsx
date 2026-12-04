@@ -73,9 +73,10 @@ function ResultCard({ result }: { result: SeatLookupResult }) {
             tone = style.resultSold;
             icon = faUser;
             title = result.owner?.name ? `Vendida para ${result.owner.name}` : "Vendida";
+            // [vendida por fora] Sem ingresso no sistema: `code_hint` nulo → só o nome.
             detail = result.owner?.code_hint
                 ? `Ingresso ${result.owner.code_hint} — confira com o ingresso de quem está na mesa.`
-                : "Confira com o ingresso de quem está na mesa.";
+                : null;
             break;
         case "held":
             tone = style.resultHeld;

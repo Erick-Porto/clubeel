@@ -418,6 +418,10 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         if (reason === "seat_captive" && Number.isInteger(Number(result.context.seat_id))) {
             seats[Number(result.context.seat_id)] = SEAT_CAPTIVE_TEXT;
         }
+        // [bloqueio] Mesa bloqueada para o site: `seat_not_found` com `context.seat_id` e a mensagem da Lara.
+        if (reason === "seat_not_found" && Number.isInteger(Number(result.context.seat_id))) {
+            seats[Number(result.context.seat_id)] = text;
+        }
         // Recusa de um ingresso: `context.index` (+ `context.field`).
         const index = Number(result.context.index);
         const seatPick = Number.isInteger(index) ? seatAt(index) : undefined;
