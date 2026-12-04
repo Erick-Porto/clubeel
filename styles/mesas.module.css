@@ -1,0 +1,230 @@
+/*
+ * [v10] /mesas — "De quem é esta mesa?". Aberta pelo QR das mesas, no celular,
+ * em pé no salão: coluna estreita, botões grandes, resultado grande. A cor do
+ * módulo (`--c`/`--ci`) vem de `areaStyle("ingressos")` no <main>.
+ */
+
+.wrap {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.hint {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stepTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  font-family: var(--font-display);
+  letter-spacing: -.02em;
+  font-weight: 600;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+.stepNumber {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgb(var(--c));
+  color: rgb(var(--ci));
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+.choices {
+  display: grid;
+  gap: 10px;
+}
+
+.choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 60px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.choice strong {
+  font-size: 17px;
+}
+
+.choice span {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.choice:hover {
+  border-color: var(--line-strong);
+}
+
+.choiceOn,
+.choiceOn:hover {
+  border-color: var(--grena);
+  background: var(--grena-tint);
+}
+
+.seatForm {
+  display: flex;
+  gap: 10px;
+}
+
+.seatInput {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+
+.seatForm button {
+  min-height: 56px;
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.labelList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.labelChip {
+  min-width: 52px;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.labelChip:hover:not(:disabled) {
+  border-color: var(--grena);
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px;
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  border: 2px solid transparent;
+  background: var(--surface);
+}
+
+.resultSeat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+  color: rgb(var(--ci));
+}
+
+.resultLabel {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  font-size: 40px;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.resultWhere {
+  font-size: 15px;
+  color: var(--ink-2);
+}
+
+.resultTitle {
+  margin: 6px 0 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.resultDetail {
+  margin: 0;
+  font-size: 16px;
+  color: var(--ink-2);
+}
+
+.resultSold {
+  border-color: var(--grena);
+}
+
+.resultSold .resultTitle svg {
+  color: var(--grena-ink);
+}
+
+.resultHeld {
+  border-color: var(--warn);
+  background: var(--warn-soft);
+}
+
+.resultHeld .resultTitle svg {
+  color: var(--warn);
+}
+
+.resultFree {
+  border-color: var(--ok);
+}
+
+.resultFree .resultTitle svg {
+  color: var(--ok);
+}
+
+.resultActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.resultActions button {
+  flex: 1;
+  min-height: 48px;
+}

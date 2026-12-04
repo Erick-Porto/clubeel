@@ -23,6 +23,11 @@
  * "um ingresso por pessoa" não vale para o lugar, e o `max_per_order` vale para
  * os lugares também do sócio. Os itens de lugar vão DEPOIS das entradas no
  * pedido (é por essa ordem que o `context.index` das recusas é lido).
+ *
+ * [v10] Total ao vivo com o `quote` (mesma régua do pedido, sem prender nada):
+ * as linhas por tipo e lote, o desconto e o total; a recusa marca a pessoa ou o
+ * lugar e segura "Reservar e pagar". Quem já tem ingresso aparece marcado e
+ * desabilitado, e nunca entra no pedido (nem no `quote`).
  */
 
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -35,10 +40,12 @@ import { Note } from "../UI/ui";
 import { Loading } from "../Common/loading";
 import SocialFlashBox from "../Social/SocialFlashBox";
 import CouponField from "./CouponField";
-import { SeatSection, itemsCountText, seatLimitTitle, useSeatCart } from "./SeatPicker";
+import { SEAT_CAPTIVE_TEXT, SEAT_TAKEN_TEXT, SeatSection, itemsCountText, seatLimitTitle, useSeatCart } from "./SeatPicker";
+import { QuoteSummary, quoteAllowsSubmit, quoteRefusal, quoteTotal, useOrderQuote } from "./OrderQuote";
 import {
     createMemberOrder,
     fetchMyTitle,
+    quoteMemberOrder,
     type CouponPreview,
     type MemberTicketItem,
     type MyTitle,
@@ -210,13 +217,14 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
         };
         for (const person of title?.people ?? []) {
             const pick = picks[person.ref];
-            if (!pick?.on) continue;
+            // Quem já tem ingresso (o título foi relido) não entra no pedido.
+            if (!pick?.on || personBlocked(person)) continue;
             if (!event.multi_day || pick.passport) {
-                if (pick.type !== null) push(person, pick.type);
+                if (pick.type !== null && !(pick.passport && person.days_taken.length > 0)) push(person, pick.type);
             } else {
                 for (const day of event.days) {
                     const typeId = pick.days[day.id];
-                    if (typeId !== undefined) push(person, typeId);
+                    if (typeId !== undefined && !person.days_taken.includes(day.id)) push(person, typeId);
                 }
             }
         }
@@ -239,17 +247,17 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
             });
         }
         return { items, owners, lines, entryCount };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- `personBlocked` só lê `event` e a pessoa
     }, [title, picks, event, coupon, cart.seats, seatHolders]);
 
-    const total = lines.reduce((sum, line) => sum + line.price - line.discount, 0);
+    const previewTotal = lines.reduce((sum, line) => sum + line.price - line.discount, 0);
 
-    const submit = async () => {
-        if (busy.current || !title) return;
-        // Cada pessoa marcada precisa de uma escolha.
+    /** Pessoas marcadas sem escolha (tipo, dias ou passaporte). */
+    const missingChoices = (): Record<string, string> => {
         const missing: Record<string, string> = {};
-        for (const person of title.people) {
+        for (const person of title?.people ?? []) {
             const pick = picks[person.ref];
-            if (!pick?.on) continue;
+            if (!pick?.on || personBlocked(person)) continue;
             const chosen = !event.multi_day || pick.passport ? pick.type !== null : Object.keys(pick.days).length > 0;
             if (!chosen) {
                 missing[person.ref] = event.multi_day
@@ -257,11 +265,68 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                     : "Escolha o tipo de ingresso.";
             }
         }
+        return missing;
+    };
+    const incomplete = Object.keys(missingChoices()).length > 0;
+
+    // [v10] O `quote` é refeito quando muda o que entra no pedido (ou o cupom).
+    const quoteKey = items.length > 0 && !incomplete ? JSON.stringify({ items, coupon: coupon?.code ?? null }) : null;
+    const { state: quoteState, retry: retryQuote } = useOrderQuote(quoteKey, () =>
+        quoteMemberOrder(event.id, items, coupon?.code ?? null)
+    );
+    const refusal = quoteRefusal(quoteState, quoteKey);
+    const canSubmit = quoteAllowsSubmit(quoteState, quoteKey);
+    const total = quoteTotal(quoteState, quoteKey, previewTotal);
+
+    // A recusa do `quote`, no lugar certo: a pessoa, o lugar ou o cupom.
+    const quoteMarks = useMemo(() => {
+        const marks = { persons: {} as Record<string, string>, seats: {} as Record<number, string>, coupon: null as string | null };
+        if (!refusal) return marks;
+        const reason = refusal.reason ?? "";
+        const flash = refusalFlash(refusal, "", event.days);
+        const text = flash.text || flash.title;
+        if (COUPON_REASONS.has(reason)) {
+            marks.coupon = text;
+            return marks;
+        }
+        if (reason === "seat_taken" && Array.isArray(refusal.context.seat_ids)) {
+            for (const seatId of refusal.context.seat_ids.map(Number)) marks.seats[seatId] = SEAT_TAKEN_TEXT;
+            return marks;
+        }
+        if (reason === "seat_captive" && Number.isInteger(Number(refusal.context.seat_id))) {
+            marks.seats[Number(refusal.context.seat_id)] = SEAT_CAPTIVE_TEXT;
+            return marks;
+        }
+        const index = Number(refusal.context.index);
+        const owner = Number.isInteger(index) ? owners[index] : undefined;
+        if (owner?.startsWith("seat:")) {
+            marks.seats[Number(owner.slice(5))] = reason === "seat_taken" ? SEAT_TAKEN_TEXT : text;
+        } else {
+            const ref = owner ?? title?.people.find((person) => person.cpf && person.cpf === refusal.context.cpf)?.ref;
+            if (ref) marks.persons[ref] = reason === "already_has_ticket" ? flash.title : text;
+        }
+        return marks;
+    }, [refusal, owners, title, event.days]);
+
+    // Recusa que muda o título ou o evento: relê (uma vez por pedido calculado).
+    const reloadedFor = useRef<string | null>(null);
+    useEffect(() => {
+        if (!refusal || quoteState.status !== "error" || reloadedFor.current === quoteState.key) return;
+        reloadedFor.current = quoteState.key;
+        const reason = refusal.reason ?? "";
+        if (TITLE_RELOAD_REASONS.has(reason)) loadTitle();
+        if (EVENT_RELOAD_REASONS.has(reason)) onEventReload();
+    }, [refusal, quoteState, loadTitle, onEventReload]);
+
+    const submit = async () => {
+        if (busy.current || !title) return;
+        // Cada pessoa marcada precisa de uma escolha.
+        const missing = missingChoices();
         if (Object.keys(missing).length > 0) {
             setPersonErrors(missing);
             return;
         }
-        if (items.length === 0) return;
+        if (items.length === 0 || !canSubmit) return;
 
         busy.current = true;
         setPending(true);
@@ -359,7 +424,7 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                     {title.people.map((person) => {
                         const pick = pickOf(person.ref);
                         const blocked = personBlocked(person);
-                        const error = personErrors[person.ref];
+                        const error = personErrors[person.ref] ?? quoteMarks.persons[person.ref];
                         const passportBlocked = person.days_taken.length > 0;
                         return (
                             <article
@@ -371,7 +436,7 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                                         type="checkbox"
                                         className={style.check}
                                         id={`pessoa-${person.ref}`}
-                                        checked={pick.on}
+                                        checked={pick.on || blocked}
                                         disabled={blocked || pending}
                                         onChange={(e) =>
                                             updatePick(person.ref, {
@@ -564,7 +629,7 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                 kind="member"
                 cart={cart}
                 max={event.max_per_order}
-                errors={seatErrors}
+                errors={{ ...quoteMarks.seats, ...seatErrors }}
                 disabled={pending}
                 renderHolder={(seat) => (
                     <div className={style.field}>
@@ -601,36 +666,21 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                         setCoupon(next);
                         setCouponError(null);
                     }}
-                    error={couponError}
+                    error={couponError ?? quoteMarks.coupon}
                     disabled={pending}
                 />
-                {lines.length === 0 ? (
-                    <p className={style.hint}>Marque as pessoas e escolha os ingressos{cart.seats.length === 0 && event.has_map ? " (ou um lugar no mapa)" : ""}.</p>
-                ) : (
-                    <>
-                        <ul className={style.summary}>
-                            {lines.map((line) => (
-                                <li key={line.key} className={style.summaryLine}>
-                                    <span>
-                                        {line.name}
-                                        <span className={ui.muted}> · {line.label}</span>
-                                    </span>
-                                    <span>
-                                        {line.discount > 0 && <span className={style.strike}>{formatBRL(line.price)}</span>}
-                                        {formatBRL(line.price - line.discount)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                        <div className={style.summaryTotal}>
-                            <span>Total{coupon ? " (prévia)" : ""}</span>
-                            <span>{formatBRL(total)}</span>
-                        </div>
-                    </>
-                )}
+                <QuoteSummary
+                    event={event}
+                    state={quoteState}
+                    quoteKey={quoteKey}
+                    preview={lines.map((line) => ({ ...line, label: `${line.name} · ${line.label}` }))}
+                    emptyHint={`Marque as pessoas e escolha os ingressos${cart.seats.length === 0 && event.has_map ? " (ou um lugar no mapa)" : ""}.`}
+                    incompleteHint="Escolha o ingresso de cada pessoa marcada para ver o total."
+                    onRetry={retryQuote}
+                />
                 <p className={style.hint}>
-                    O valor final é o do pedido, calculado pelo clube. Os lugares ficam guardados por alguns minutos
-                    enquanto você paga.
+                    O total é calculado pelo clube na hora. Ao reservar, os ingressos ficam guardados por alguns
+                    minutos enquanto você paga.
                 </p>
             </section>
 
@@ -644,8 +694,13 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                             {itemsCountText(entryCount, cart.seats.length)} · o pagamento vem em seguida
                         </span>
                     </div>
-                    <button type="button" className={`${ui.btn} ${ui.btnPrimary}`} onClick={submit} disabled={pending}>
-                        {pending ? "Reservando..." : "Reservar e pagar"}
+                    <button
+                        type="button"
+                        className={`${ui.btn} ${ui.btnPrimary}`}
+                        onClick={submit}
+                        disabled={pending || (quoteKey !== null && !canSubmit)}
+                    >
+                        {pending ? "Reservando..." : quoteKey !== null && !canSubmit && !refusal ? "Calculando..." : "Reservar e pagar"}
                     </button>
                 </div>
             )}

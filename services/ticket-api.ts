@@ -342,6 +342,78 @@ export interface GuestTicketItem {
     seat_id?: number;
 }
 
+/* ------------------------------------------- [v10] O total antes de pagar */
+
+/**
+ * Uma linha do `quote`: um item do pedido, na MESMA ordem do corpo enviado
+ * (entradas e, depois, os lugares). `lot` e `seat` são nomes prontos.
+ */
+export interface QuoteItem {
+    type_id: number;
+    type: string;
+    lot: string | null;
+    seat_id: number | null;
+    /** Rótulo do lugar ("M12"); `null` nas entradas. */
+    seat: string | null;
+    list_price: number;
+    discount_amount: number;
+    amount: number;
+}
+
+/**
+ * [v10] O pedido calculado pela Lara SEM gravar nada e sem prender lugar nem
+ * estoque: lote vigente, cupom, lugar, lotação e "um por CPF". O pedido de
+ * verdade (`orders`/`guest-orders`) ainda pode recusar se alguém comprou no
+ * meio-tempo.
+ */
+export interface OrderQuote {
+    total: number;
+    discount_total: number;
+    coupon_code: string | null;
+    items: QuoteItem[];
+}
+
+/* ------------------------------------- [v10] "De quem é esta mesa?" (/mesas) */
+
+export interface SeatLookupType {
+    id: number;
+    name: string;
+    /** Nome do mapa ("Mesas", "Bistrôs"). */
+    map_name: string | null;
+    seat_category: string | null;
+    day_id: number | null;
+    /** No evento de vários dias: "Sáb 13/02". */
+    day_label: string | null;
+}
+
+/** Evento que começa hoje ou está acontecendo agora, com algum tipo de lugar marcado. */
+export interface SeatLookupEvent {
+    id: number;
+    title: string;
+    venue: string | null;
+    starts_at: string | null;
+    ends_at: string | null;
+    types: SeatLookupType[];
+}
+
+/** `sold`, `held` (pagamento em andamento), `free` ou `unavailable` (não está à venda). */
+export type SeatLookupStatus = "sold" | "held" | "free" | "unavailable" | string;
+
+export interface SeatLookupResult {
+    event: { id: number; title: string };
+    day: { id: number; label: string } | null;
+    type: { id: number; name: string };
+    map: { id: number; name: string } | null;
+    seat: { label: string; category: string | null; places: number };
+    status: SeatLookupStatus;
+    /**
+     * Só em `sold`. A Lara manda, de propósito, só o primeiro nome + inicial e
+     * o final do código (a tela é pública): nada de CPF, e-mail ou telefone.
+     */
+    owner: { name: string; code_hint: string | null } | null;
+    message: string | null;
+}
+
 /* ----------------------------------------------------------------- Falhas */
 
 export type TicketFailureKind =
@@ -963,6 +1035,124 @@ export async function resendGuestLink(cpf: string, email: string): Promise<Ticke
     const response = await publicCall("POST", "tickets/guest-orders/resend-link", { cpf, email: email.trim() });
     if (!response.ok) return failure(response);
     return { ok: true, status: response.status, data: toStringOrNull(asObj(response.data).message) };
+}
+
+/* ------------------------------------------- [v10] O total antes de pagar */
+
+function toQuote(raw: unknown): OrderQuote {
+    const obj = asObj(unwrap(raw, "quote"));
+    return {
+        total: toNumber(obj.total),
+        discount_total: toNumber(obj.discount_total),
+        coupon_code: toStringOrNull(obj.coupon_code),
+        items: listOf(obj.items, "items").map((item) => {
+            const it = asObj(item);
+            return {
+                type_id: toNumber(it.type_id),
+                type: String(it.type ?? ""),
+                lot: toStringOrNull(it.lot),
+                seat_id: toNumberOrNull(it.seat_id),
+                seat: toStringOrNull(it.seat),
+                list_price: toNumber(it.list_price, toNumber(it.amount)),
+                discount_amount: toNumber(it.discount_amount),
+                amount: toNumber(it.amount),
+            };
+        }),
+    };
+}
+
+/**
+ * [v10] Total do pedido do sócio, sem criar o pedido (mesmo corpo do
+ * `orders`). As recusas são as do pedido, com o mesmo `reason`/`context`. A
+ * Lara aceita 30 por minuto: a tela chama com debounce.
+ */
+export async function quoteMemberOrder(
+    eventId: number,
+    tickets: MemberTicketItem[],
+    couponCode: string | null
+): Promise<TicketResult<OrderQuote>> {
+    const body: Obj = { tickets };
+    if (couponCode) body.coupon_code = couponCode;
+    const response = await memberCall("POST", `tickets/events/${id(eventId)}/quote`, body);
+    if (!response.ok) return failure(response);
+    return { ok: true, status: response.status, data: toQuote(response.data) };
+}
+
+/** [v10] Total do pedido do não sócio, sem criar o pedido (mesmo corpo do `guest-orders`). */
+export async function quoteGuestOrder(
+    eventId: number,
+    buyer: GuestBuyer,
+    tickets: GuestTicketItem[],
+    couponCode: string | null
+): Promise<TicketResult<OrderQuote>> {
+    const body: Obj = { buyer, tickets };
+    if (couponCode) body.coupon_code = couponCode;
+    const response = await publicCall("POST", `tickets/events/${id(eventId)}/guest-quote`, body);
+    if (!response.ok) return failure(response);
+    return { ok: true, status: response.status, data: toQuote(response.data) };
+}
+
+/* ------------------------------------- [v10] "De quem é esta mesa?" (/mesas) */
+
+/** Eventos de hoje (ou acontecendo agora) com lugar marcado. */
+export async function fetchSeatLookupEvents(): Promise<TicketResult<SeatLookupEvent[]>> {
+    const response = await publicCall("GET", "tickets/seat-lookup");
+    if (!response.ok) return failure(response);
+    return {
+        ok: true,
+        status: response.status,
+        data: listOf(response.data, "events").map((item) => {
+            const obj = asObj(item);
+            return {
+                id: toNumber(obj.id),
+                title: String(obj.title ?? ""),
+                venue: toStringOrNull(obj.venue),
+                starts_at: toStringOrNull(obj.starts_at),
+                ends_at: toStringOrNull(obj.ends_at),
+                types: listOf(obj.types, "types").map((raw) => {
+                    const type = asObj(raw);
+                    return {
+                        id: toNumber(type.id),
+                        name: String(type.name ?? ""),
+                        map_name: toStringOrNull(type.map_name),
+                        seat_category: toStringOrNull(type.seat_category),
+                        day_id: toNumberOrNull(type.day_id),
+                        day_label: toStringOrNull(type.day_label),
+                    };
+                }),
+            };
+        }),
+    };
+}
+
+/**
+ * De quem é o lugar. A Lara acha pelo rótulo sem diferença de maiúscula,
+ * espaço ou hífen ("v 12" = "V12") ou, se só um lugar do tipo tem aquele
+ * número, pelo número ("12" acha "V12"). Recusas: `seat_not_found`
+ * (`context.labels`), `type_not_found`, `event_not_found`.
+ */
+export async function lookupSeat(eventId: number, typeId: number, seat: string): Promise<TicketResult<SeatLookupResult>> {
+    const query = new URLSearchParams({ type_id: String(typeId), seat: seat.trim() });
+    const response = await publicCall("GET", `tickets/seat-lookup/${id(eventId)}?${query}`);
+    if (!response.ok) return failure(response);
+    const obj = asObj(response.data);
+    const day = objOrNull(obj.day);
+    const seatObj = asObj(obj.seat);
+    const owner = objOrNull(obj.owner);
+    return {
+        ok: true,
+        status: response.status,
+        data: {
+            event: { id: toNumber(asObj(obj.event).id, eventId), title: String(asObj(obj.event).title ?? "") },
+            day: day ? { id: toNumber(day.id), label: String(day.label ?? day.date_label ?? day.name ?? "") } : null,
+            type: toNamed(obj.type) ?? { id: typeId, name: "" },
+            map: toNamed(obj.map),
+            seat: { label: String(seatObj.label ?? seat), category: toStringOrNull(seatObj.category), places: toNumber(seatObj.places) },
+            status: String(obj.status ?? ""),
+            owner: owner ? { name: String(owner.name ?? ""), code_hint: toStringOrNull(owner.code_hint) } : null,
+            message: toStringOrNull(obj.message),
+        },
+    };
 }
 
 /* -------------------------------------------------------------------- PDF */

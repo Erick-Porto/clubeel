@@ -11,9 +11,9 @@ Front-end web do **Clube dos Funcionários da CSN (CFCSN)**, Volta Redonda/RJ �
 | Produto | Público | Rotas | Doc |
 |---|---|---|---|
 | **Agendamento de quadras** (reserva + carrinho + pagamento por cartão) | Sócio logado | `/`, `/places/[slug]`, `/place/[slug]`, `/checkout`, `/profile` | [04](04-agendamento-quadras.md), [05](05-checkout-pagamento.md), [06](06-perfil-socio.md) |
-| **Espaços sociais** (churrasqueiras/salões: pré-reserva → análise da secretaria → pagamento; dia inteiro) | Sócio logado | `/espacos-sociais`, `/espacos-sociais/[grupo]/[espaco]`, `/espacos-sociais/reservas[/id]` | [13](13-espacos-sociais.md) |
+| **Espaços sociais** (churrasqueiras/salões: pré-reserva → análise da secretaria → pagamento; dia inteiro) | Sócio logado | `/espacos-sociais`, `/espacos-sociais/[grupo]/[espaco]`, `/espacos-sociais/por-data`, `/espacos-sociais/reservas[/id]` | [13](13-espacos-sociais.md) |
 | **Eventos › Torneios** (inscrição por categoria + pagamento eRede, times/capitão, chaveamento, resultados lançados pela equipe com código) | Lista, detalhe, chaveamento: qualquer visitante · inscrição e times: sócio · lançamento: equipe com código | `/torneios`, `/torneios/[id]`, `/torneios/[id]/chaveamento/[categoria]`, `/torneios/[id]/equipe`, `/torneios/inscricoes`, `/torneios/times/[id]` | [16](16-torneios.md) |
-| **Eventos › Ingressos** (vitrine, compra do sócio para o título e do não sócio sem login, pagamento eRede, QR Code/PDF, vários dias) | Vitrine, evento e compra: qualquer visitante · "Meus ingressos": sócio · pedido do não sócio: link do e-mail | `/ingressos`, `/ingressos/[id]`, `/ingressos/[id]/comprar`, `/ingressos/pedido/[id]`, `/ingressos/meus[/id]`, `/ingressos/perdi-o-link` | [17](17-ingressos.md) |
+| **Eventos › Ingressos** (vitrine, compra do sócio para o título e do não sócio sem login, pagamento eRede, QR Code/PDF, vários dias) | Vitrine, evento e compra: qualquer visitante · "Meus ingressos": sócio · pedido do não sócio: link do e-mail | `/ingressos`, `/ingressos/[id]`, `/ingressos/[id]/comprar`, `/ingressos/pedido/[id]`, `/ingressos/meus[/id]`, `/ingressos/perdi-o-link`, `/mesas` ("De quem é esta mesa?", QR das mesas) | [17](17-ingressos.md) |
 | **Replay** (vídeos curtos gravados nas quadras, guardados 7 dias) | Galeria: qualquer visitante · "Meus vídeos": sócio | `/replay`, `/replay/[slug]`, `/meus-videos` | [07](07-replay.md) |
 | **Luz da quadra** (sócio acende/prolonga/devolve a luz pelo celular no uso livre) | Sócio logado | `/luz` (+ banner na home e card no perfil) | [08](08-luz-da-quadra.md) |
 | **Aprovação de compras** (diretoria aprova/reprova ordens de compra do ERP Questor) | Diretor (sessão própria, sem relação com sócio) | `/aprovacao/**` | [09](09-aprovacao-compras.md) |
@@ -90,7 +90,7 @@ Regras de ouro dessa arquitetura:
 14. [14-identidade-visual.md](14-identidade-visual.md) — rebrand v4: tokens, tema escuro, cores de módulo, peças de UI (`app/components/UI/`), modelo de tela, pegadinhas.
 15. [15-assinatura-remota.md](15-assinatura-remota.md) — assinatura de documentos pelo link enviado pelo atendimento (e-mail, WhatsApp): área isolada, cookies httpOnly, IP de quem assina, etapas, testes.
 16. [16-torneios.md](16-torneios.md) — torneios (aba de **Eventos**): lista/detalhe públicos, elegibilidade, inscrição e pagamento eRede, times e convites, chaveamento, tela da equipe com código de lançamento.
-17. [17-ingressos.md](17-ingressos.md) — ingressos de eventos (módulo **Eventos**, que também abriga os torneios): vitrine, compra do sócio (título) e do não sócio (sem login, token do pedido em cookie httpOnly), cupom, pagamento eRede com estorno no `hold_expired`, QR/PDF, vários dias.
+17. [17-ingressos.md](17-ingressos.md) — ingressos de eventos (módulo **Eventos**, que também abriga os torneios): vitrine, compra do sócio (título) e do não sócio (sem login, token do pedido em cookie httpOnly), cupom, total ao vivo (`quote`), pagamento eRede com estorno no `hold_expired`, QR/PDF, vários dias; e `/mesas` ("De quem é esta mesa?").
 
 ## 5. Fluxo principal do sócio (ponta a ponta)
 

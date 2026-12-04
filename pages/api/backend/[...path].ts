@@ -60,6 +60,16 @@ const PUBLIC_ENDPOINTS: RegExp[] = [
     // responde sempre igual). Conferir o código e listar os pedidos ficam FORA:
     // rotas próprias (pages/api/ingressos/acesso/*), que guardam o token.
     /^tickets\/guest-access\/code$/,
+    // [v10] Total do pedido do não sócio ANTES de criar o pedido: a mesma régua
+    // do `guest-orders` (lote, cupom, lugar, lotação, "um por CPF"), sem gravar
+    // nada nem prender lugar. Não devolve token: pode ir pelo proxy.
+    /^tickets\/events\/\d+\/guest-quote$/,
+    // [v10] "De quem é esta mesa?" (`/mesas`, QR colado nas mesas): eventos de
+    // hoje com lugar marcado e a consulta de um lugar. Público de propósito: a
+    // Lara só devolve o primeiro nome + inicial e o final do código do ingresso
+    // (nada de CPF, e-mail ou telefone). `type_id`/`seat` ficam na query.
+    /^tickets\/seat-lookup$/,
+    /^tickets\/seat-lookup\/\d+$/,
 ];
 
 // Pedido de ingresso do não sócio: recebe o `Ticket-Order-Token` do cookie
@@ -77,6 +87,12 @@ const RATE_LIMITS: Array<[RegExp, number]> = [
     [/^tickets\/guest-orders\/resend-link$/, 5],
     [/^tickets\/guest-access\/code$/, 5],
     [/^tickets\/my-title$/, 30],
+    // [v10] O total ao vivo é chamado com debounce; a Lara aceita 30 por minuto.
+    [/^tickets\/events\/\d+\/quote$/, 30],
+    [/^tickets\/events\/\d+\/guest-quote$/, 30],
+    // [v10] `/mesas`: a lista 60 por minuto, a consulta 30 (os limites da Lara).
+    [/^tickets\/seat-lookup$/, 60],
+    [/^tickets\/seat-lookup\/\d+$/, 30],
 ];
 
 // Rotas da equipe do torneio: recebem o `Tournament-Code` e NÃO recebem o
@@ -111,6 +127,10 @@ const AUTHENTICATED_ENDPOINTS: RegExp[] = [
     /^social\/groups$/,
     /^social\/groups\/\d+\/places$/,
     /^social\/availability$/,
+    // Caminho "Calendário › Local": livres por dia no mês (`month`,
+    // `place_group_id`) e os espaços de um dia (`date`, `place_group_id`).
+    /^social\/calendar$/,
+    /^social\/availability\/day$/,
     /^social\/beverages$/,
     /^social\/furniture$/,
     /^social\/limits$/,
@@ -144,6 +164,8 @@ const AUTHENTICATED_ENDPOINTS: RegExp[] = [
     /^tickets\/orders\/\d+$/,
     // Mapa visto pelo sócio: a cativa da matrícula dele (do Session) vem livre.
     /^tickets\/events\/\d+\/maps\/\d+\/member$/,
+    // [v10] Total do pedido do sócio antes de criar (mesmo corpo do `orders`).
+    /^tickets\/events\/\d+\/quote$/,
 ];
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {

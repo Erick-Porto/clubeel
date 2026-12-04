@@ -1128,3 +1128,97 @@
   font-weight: 700;
   color: var(--grena-ink);
 }
+
+/* ---------------------------------------- [v10] Escolha com −/+ (não sócio) */
+
+.stepList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stepGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.stepGroupTitle {
+  font-family: var(--font-display);
+  letter-spacing: -.02em;
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--ink);
+}
+
+.stepRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.stepInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--subtle);
+}
+
+.stepper button {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--grena-ink);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.stepper button:hover:not(:disabled) {
+  border-color: var(--grena);
+}
+
+.stepper button:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+.stepper output {
+  min-width: 28px;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  font-size: 17px;
+  color: var(--ink);
+}
+
+/* ------------------------------------------------- [v10] Total ao vivo (quote) */
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: opacity .15s;
+}
+
+.quoteLoading .summary,
+.quoteLoading .summaryTotal {
+  opacity: .55;
+}

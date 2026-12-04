@@ -7,6 +7,17 @@
  * rota do servidor do site, que guarda o token do pedido num cookie httpOnly;
  * depois segue para a página do pedido (contador, pagamento, confirmação).
  *
+ * [v10] Compra mais curta, pedida pelo clube:
+ * - uma tela de escolha: todos os tipos com o preço do lote atual e botões
+ *   −/+ (no lugar de montar ingresso por ingresso);
+ * - quem compra já é o PRIMEIRO titular ("O ingresso é para mim", marcado por
+ *   padrão); os outros ingressos pedem nome e CPF;
+ * - nome, e-mail e telefone de quem compra ficam neste aparelho
+ *   (`localStorage`) para a próxima compra — só os de quem compra, nunca os das
+ *   outras pessoas, e nunca o CPF;
+ * - o total ao vivo vem do `guest-quote` (ver OrderQuote.tsx), chamado quando
+ *   os dados estão completos; a recusa marca o campo certo e segura o botão.
+ *
  * Validação aqui é só ajuda (a Lara confere tudo): dígitos do CPF e o mesmo CPF
  * em dois ingressos — [v4] permitido só em diárias de dias diferentes. CPF de
  * sócio no pedido: a Lara recusa (`holder_is_member`) e o sócio compra pelo
@@ -20,30 +31,33 @@
  * ordem que `tickets.N` e o `context.index` das recusas são lidos), e um pedido
  * só de lugar é aceito (a Lara decide).
  *
- * [sessões] Evento com vários horários na mesma data: cada ingresso escolhe a
- * DATA, depois o HORÁRIO (se a data tiver mais de um) e o tipo daquele horário.
- * O mesmo CPF pode estar em horários diferentes da mesma data (o "um por CPF"
- * vale por sessão). Sessão que terminou não vende; se fecha com a tela aberta
- * (o evento é relido) ou o pedido volta `session_closed`, o tipo sai do
- * ingresso e a pessoa escolhe outro horário.
+ * [sessões] Evento com vários horários na mesma data: os tipos aparecem por
+ * data e, dentro dela, por horário, cada um com o seu −/+. O mesmo CPF pode
+ * estar em horários diferentes da mesma data (o "um por CPF" vale por sessão).
+ * Sessão que terminou não vende; se fecha com a tela aberta (o evento é
+ * relido) ou o pedido volta `session_closed`, os ingressos dela saem do pedido.
  */
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPlus, faRightToBracket, faTrashCan, faUser } from "@fortawesome/free-solid-svg-icons";
+import { faMinus, faPlus, faRightToBracket, faTrashCan, faUser } from "@fortawesome/free-solid-svg-icons";
 import ui from "../../../styles/ui.module.css";
 import style from "../../../styles/ticket.module.css";
 import { Note } from "../UI/ui";
 import SocialFlashBox from "../Social/SocialFlashBox";
 import CouponField from "./CouponField";
-import { SeatSection, itemsCountText, seatLimitTitle, useSeatCart } from "./SeatPicker";
+import { SEAT_CAPTIVE_TEXT, SEAT_TAKEN_TEXT, SeatSection, itemsCountText, seatLimitTitle, useSeatCart } from "./SeatPicker";
+import { QuoteSummary, quoteAllowsSubmit, quoteRefusal, quoteTotal, useOrderQuote, type PreviewLine } from "./OrderQuote";
 import {
     createGuestOrder,
+    quoteGuestOrder,
     type CouponPreview,
+    type GuestBuyer,
     type GuestTicketItem,
     type TicketEvent,
+    type TicketFailure,
     type TicketType,
 } from "../../../services/ticket-api";
 import {
@@ -56,10 +70,8 @@ import {
     formatBRL,
     formatDayHours,
     groupTypes,
-    hasSessions,
     isBuyable,
     isMembersOnly,
-    isSeatType,
     isValidCpf,
     maskCpf,
     onlyDigits,
@@ -72,23 +84,18 @@ import {
     type TicketFlash,
 } from "../../../utils/ticket";
 
-interface Row {
-    key: number;
-    typeId: number | null;
-    name: string;
-    cpf: string;
-    /** [sessões] Data escolhida (`date` de `event.dates`) ou `"passport"`; só no evento com sessões. */
-    date: string | null;
-    /** [sessões] Horário (id do dia) escolhido na data. */
-    dayId: number | null;
+/** Um ingresso do pedido: o tipo e, à parte (`holders`), quem vai usar. Na ordem em que foi acrescentado. */
+interface Slot {
+    key: string;
+    typeId: number;
 }
 
-const PASSPORT = "passport";
+interface Holder {
+    name: string;
+    cpf: string;
+}
 
-const newRow = (key: number): Row => ({ key, typeId: null, name: "", cpf: "", date: null, dayId: null });
-
-/** Texto da sessão encerrada no campo do ingresso. */
-const SESSION_CLOSED_TEXT = "Esta sessão já terminou. Escolha outro horário.";
+const EMPTY_HOLDER: Holder = { name: "", cpf: "" };
 
 /** Responsável pelo lugar: quem compra (padrão) ou outra pessoa. */
 interface SeatHolder {
@@ -106,6 +113,44 @@ interface Buyer {
     phone: string;
 }
 
+/**
+ * [v10] Onde ficam nome, e-mail e telefone de quem compra, para a próxima
+ * compra neste aparelho. Só de quem compra; o CPF e os titulares, nunca.
+ */
+const BUYER_STORAGE_KEY = "cfcsn-ingressos-comprador";
+
+function readSavedBuyer(): Pick<Buyer, "name" | "email" | "phone"> | null {
+    try {
+        const raw = window.localStorage.getItem(BUYER_STORAGE_KEY);
+        if (!raw) return null;
+        const data = JSON.parse(raw) as Record<string, unknown>;
+        const text = (value: unknown) => (typeof value === "string" ? value.slice(0, 200) : "");
+        const saved = { name: text(data.name), email: text(data.email), phone: text(data.phone) };
+        return saved.name || saved.email || saved.phone ? saved : null;
+    } catch {
+        return null;
+    }
+}
+
+function saveBuyer(buyer: Buyer) {
+    try {
+        window.localStorage.setItem(
+            BUYER_STORAGE_KEY,
+            JSON.stringify({ name: buyer.name.trim(), email: buyer.email.trim(), phone: buyer.phone })
+        );
+    } catch {
+        // Navegação privada ou armazenamento cheio: a próxima compra só não vem preenchida.
+    }
+}
+
+function forgetBuyer() {
+    try {
+        window.localStorage.removeItem(BUYER_STORAGE_KEY);
+    } catch {
+        // idem
+    }
+}
+
 /** (61) 99999-0000 — só máscara de digitação; vai à Lara só com os dígitos. */
 function maskPhone(value: string): string {
     const digits = onlyDigits(value).slice(0, 11);
@@ -116,6 +161,9 @@ function maskPhone(value: string): string {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** Texto da sessão encerrada no aviso do pedido. */
+const SESSION_CLOSED_TEXT = "Esta sessão já terminou. Escolha outro horário.";
 
 interface GuestCheckoutProps {
     event: TicketEvent;
@@ -129,7 +177,10 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
     const pathname = usePathname() ?? "";
     const nextKey = useRef(1);
     const [buyer, setBuyer] = useState<Buyer>({ cpf: "", name: "", email: "", phone: "" });
-    const [rows, setRows] = useState<Row[]>([newRow(0)]);
+    const [remembered, setRemembered] = useState(false);
+    const [forMe, setForMe] = useState(true);
+    const [slots, setSlots] = useState<Slot[]>([]);
+    const [holders, setHolders] = useState<Record<string, Holder>>({});
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [coupon, setCoupon] = useState<CouponPreview | null>(null);
     const [couponError, setCouponError] = useState<string | null>(null);
@@ -148,24 +199,31 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
     // [v4] Só fala de passaporte se o evento tiver algum.
     const hasPassport = event.types.some((type) => type.validity === "passport");
     const groups = useMemo(() => groupTypes(event), [event]);
-    // [sessões] Escolha em dois passos (data → horário) só quando há sessão.
-    const sessions = event.multi_day && hasSessions(event);
 
-    // [sessões] Evento relido (a tela relê no fim de cada sessão): ingresso de
-    // sessão que fechou perde o tipo, e o lugar marcado dela sai do carrinho.
+    // [v10] Os dados da última compra neste aparelho (lidos depois da montagem: no servidor não há localStorage).
+    useEffect(() => {
+        const saved = readSavedBuyer();
+        if (!saved) return;
+        setBuyer((current) => ({
+            ...current,
+            name: current.name || saved.name,
+            email: current.email || saved.email,
+            phone: current.phone || saved.phone,
+        }));
+        setRemembered(true);
+    }, []);
+
+    // [sessões] Evento relido (a tela relê no fim de cada sessão): os ingressos
+    // de sessão que fechou saem do pedido, e o lugar marcado dela, do carrinho.
     const [seenEvent, setSeenEvent] = useState(event);
     if (seenEvent !== event) {
         setSeenEvent(event);
         const closed = new Set(event.types.filter((type) => type.session_closed).map((type) => type.id));
-        const hit = rows.some((row) => row.typeId !== null && closed.has(row.typeId));
+        const hit = slots.some((slot) => closed.has(slot.typeId));
         const seatHit = cart.seats.some((seat) => closed.has(seat.typeId));
         if (hit || seatHit) {
-            setRows(rows.map((row) => (row.typeId !== null && closed.has(row.typeId) ? { ...row, typeId: null } : row)));
-            const marks: Record<string, string> = {};
-            rows.forEach((row, index) => {
-                if (row.typeId !== null && closed.has(row.typeId)) marks[`tickets.${index}.type_id`] = SESSION_CLOSED_TEXT;
-            });
-            setErrors((current) => ({ ...current, ...marks }));
+            setSlots(slots.filter((slot) => !closed.has(slot.typeId)));
+            setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("tickets."))));
             cart.removeTypes(closed);
             setFlash({
                 tone: "neutral",
@@ -187,23 +245,46 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
             return next;
         });
 
+    /** Os erros dos ingressos são por posição: mudou a lista, somem todos. */
+    const clearTicketErrors = () =>
+        setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("tickets."))));
+
     const setBuyerField = (field: keyof Buyer, value: string) => {
         setBuyer((current) => ({ ...current, [field]: value }));
-        clearError(`buyer.${field}`);
+        clearError(`buyer.${field}`, ...(forMe ? ["tickets.0.holder_name", "tickets.0.holder_cpf"] : []));
     };
 
-    const setRow = (index: number, change: Partial<Row>) => {
-        setRows((current) => current.map((row, i) => (i === index ? { ...row, ...change } : row)));
-        clearError(`tickets.${index}.type_id`, `tickets.${index}.holder_name`, `tickets.${index}.holder_cpf`);
+    const countOf = (typeId: number) => slots.filter((slot) => slot.typeId === typeId).length;
+    const full = max !== null && slots.length >= max;
+
+    const addSlot = (typeId: number) => {
+        if (full) return;
+        setSlots((current) => [...current, { key: `s${nextKey.current++}`, typeId }]);
+        clearTicketErrors();
     };
 
-    const addRow = () => {
-        if (max !== null && rows.length >= max) return;
-        setRows((current) => [...current, newRow(nextKey.current++)]);
+    /** Tira o último ingresso deste tipo (ou o ingresso `key`). */
+    const removeSlot = (typeId: number, key?: string) => {
+        setSlots((current) => {
+            const index = key
+                ? current.findIndex((slot) => slot.key === key)
+                : current.map((slot) => slot.typeId).lastIndexOf(typeId);
+            return index < 0 ? current : current.filter((_, i) => i !== index);
+        });
+        clearTicketErrors();
     };
 
-    const holderOf = (seatId: number) => seatHolders[seatId] ?? BUYER_HOLDER;
-    const setHolder = (seatId: number, change: Partial<SeatHolder>) => {
+    const holderAt = (slot: Slot) => holders[slot.key] ?? EMPTY_HOLDER;
+    const setHolderAt = (slot: Slot, index: number, change: Partial<Holder>) => {
+        setHolders((current) => ({ ...current, [slot.key]: { ...(current[slot.key] ?? EMPTY_HOLDER), ...change } }));
+        clearError(`tickets.${index}.holder_name`, `tickets.${index}.holder_cpf`);
+    };
+    /** Quem vai usar o ingresso `index`: o primeiro é de quem compra, se marcado. */
+    const personAt = (slot: Slot, index: number): Holder =>
+        index === 0 && forMe ? { name: buyer.name, cpf: buyer.cpf } : holderAt(slot);
+
+    const seatHolderOf = (seatId: number) => seatHolders[seatId] ?? BUYER_HOLDER;
+    const setSeatHolder = (seatId: number, change: Partial<SeatHolder>) => {
         setSeatHolders((current) => ({ ...current, [seatId]: { ...(current[seatId] ?? BUYER_HOLDER), ...change } }));
         clearError(`seat.${seatId}.holder_name`, `seat.${seatId}.holder_cpf`);
         setSeatErrors((current) => {
@@ -213,30 +294,26 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         });
     };
 
-    const removeRow = (index: number) => {
-        setRows((current) => current.filter((_, i) => i !== index));
-        // Os erros são por posição: some com todos os dos ingressos.
-        setErrors((current) => Object.fromEntries(Object.entries(current).filter(([key]) => !key.startsWith("tickets."))));
-    };
-
-    const lines = rows.map((row) => {
-        const type = row.typeId !== null ? typeById.get(row.typeId) : undefined;
-        const price = type ? priceFor(type.lot, "guest") ?? 0 : 0;
+    /** O corpo do pedido (e do `quote`): entradas e, depois, os lugares. */
+    const payload = (): { buyer: GuestBuyer; tickets: GuestTicketItem[] } => {
+        const tickets: GuestTicketItem[] = slots.map((slot, index) => {
+            const person = personAt(slot, index);
+            return { type_id: slot.typeId, holder_name: person.name.trim(), holder_cpf: onlyDigits(person.cpf) };
+        });
+        for (const seat of cart.seats) {
+            const holder = seatHolderOf(seat.seatId);
+            tickets.push({
+                type_id: seat.typeId,
+                seat_id: seat.seatId,
+                holder_name: (holder.other ? holder.name : buyer.name).trim(),
+                holder_cpf: onlyDigits(holder.other ? holder.cpf : buyer.cpf),
+            });
+        }
         return {
-            row,
-            label: type ? typeLabel(type, event.days) : null,
-            price,
-            discount: type ? couponPreviewDiscount(coupon, type.id, price, "guest") : 0,
+            buyer: { cpf: onlyDigits(buyer.cpf), name: buyer.name.trim(), email: buyer.email.trim(), phone: onlyDigits(buyer.phone) },
+            tickets,
         };
-    });
-    const seatLines = cart.seats.map((seat) => ({
-        seat,
-        holder: holderOf(seat.seatId).other ? holderOf(seat.seatId).name.trim() : buyer.name.trim(),
-        discount: couponPreviewDiscount(coupon, seat.typeId, seat.price, "guest"),
-    }));
-    const total =
-        lines.reduce((sum, line) => sum + line.price - line.discount, 0) +
-        seatLines.reduce((sum, line) => sum + line.seat.price - line.discount, 0);
+    };
 
     const validate = (): Record<string, string> => {
         const found: Record<string, string> = {};
@@ -245,27 +322,21 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         if (!EMAIL.test(buyer.email.trim())) found["buyer.email"] = "E-mail inválido.";
         if (onlyDigits(buyer.phone).length < 10) found["buyer.phone"] = "Telefone com DDD.";
 
-        rows.forEach((row, index) => {
-            if (row.typeId === null) {
-                found[`tickets.${index}.type_id`] =
-                    sessions && row.date === null
-                        ? "Escolha a data."
-                        : sessions && row.date !== PASSPORT && row.dayId === null
-                          ? "Escolha o horário."
-                          : "Escolha o tipo de ingresso.";
-            }
-            if (!row.name.trim()) found[`tickets.${index}.holder_name`] = "Informe o nome de quem vai usar.";
-            if (!isValidCpf(row.cpf)) found[`tickets.${index}.holder_cpf`] = "CPF inválido.";
+        slots.forEach((slot, index) => {
+            if (index === 0 && forMe) return; // os dados de quem compra já foram conferidos acima
+            const person = holderAt(slot);
+            if (!person.name.trim()) found[`tickets.${index}.holder_name`] = "Informe o nome de quem vai usar.";
+            if (!isValidCpf(person.cpf)) found[`tickets.${index}.holder_cpf`] = "CPF inválido.";
         });
 
         // Mesmo CPF em dois ingressos: só em diárias de dias diferentes.
-        rows.forEach((row, index) => {
-            const cpf = onlyDigits(row.cpf);
+        slots.forEach((slot, index) => {
+            const cpf = onlyDigits(personAt(slot, index).cpf);
             if (cpf.length !== 11 || found[`tickets.${index}.holder_cpf`]) return;
-            const type = row.typeId !== null ? typeById.get(row.typeId) : undefined;
-            const clash = rows.slice(0, index).some((other) => {
-                if (onlyDigits(other.cpf) !== cpf) return false;
-                const otherType = other.typeId !== null ? typeById.get(other.typeId) : undefined;
+            const type = typeById.get(slot.typeId);
+            const clash = slots.slice(0, index).some((other, otherIndex) => {
+                if (onlyDigits(personAt(other, otherIndex).cpf) !== cpf) return false;
+                const otherType = typeById.get(other.typeId);
                 const bothDaily = type?.validity === "day" && otherType?.validity === "day";
                 return !bothDaily || type?.day_id === otherType?.day_id;
             });
@@ -279,7 +350,7 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         });
         // [lugares] Responsável que não é quem compra: nome e CPF.
         cart.seats.forEach((seat) => {
-            const holder = holderOf(seat.seatId);
+            const holder = seatHolderOf(seat.seatId);
             if (!holder.other) return;
             if (!holder.name.trim()) found[`seat.${seat.seatId}.holder_name`] = "Informe o nome do responsável.";
             if (!isValidCpf(holder.cpf)) found[`seat.${seat.seatId}.holder_cpf`] = "CPF inválido.";
@@ -287,18 +358,116 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         return found;
     };
 
+    const localIssues = validate();
+    const hasItems = slots.length > 0 || cart.seats.length > 0;
+    const complete = hasItems && Object.keys(localIssues).length === 0;
+
+    // [v10] O `quote` só com os dados completos (é o mesmo corpo do pedido). A
+    // chave leva só o que muda o cálculo (tipos, CPFs, lugares, cupom): mudar um
+    // nome não refaz a conta; o corpo inteiro é lido na hora da chamada.
+    const current = payload();
+    const quoteKey = complete
+        ? JSON.stringify({
+              buyer: current.buyer.cpf,
+              tickets: current.tickets.map((item) => [item.type_id, item.seat_id ?? null, item.holder_cpf]),
+              coupon: coupon?.code ?? null,
+          })
+        : null;
+    const { state: quoteState, retry: retryQuote } = useOrderQuote(quoteKey, () => {
+        const body = payload();
+        return quoteGuestOrder(event.id, body.buyer, body.tickets, coupon?.code ?? null);
+    });
+    const refusal = quoteRefusal(quoteState, quoteKey);
+    const canSubmit = quoteAllowsSubmit(quoteState, quoteKey);
+
+    // A recusa (do `quote` ou do pedido) no lugar certo: o campo, o ingresso, o lugar ou o cupom.
+    const marksFor = (result: TicketFailure) => {
+        const reason = result.reason ?? "";
+        const flashData = refusalFlash(result, "", event.days);
+        const text = flashData.text || flashData.title;
+        const fields: Record<string, string> = {};
+        const seats: Record<number, string> = {};
+        let couponText: string | null = null;
+        const seatAt = (i: number) => (i >= slots.length ? cart.seats[i - slots.length] : undefined);
+
+        if (COUPON_REASONS.has(reason)) {
+            couponText = text;
+            return { fields, seats, coupon: couponText };
+        }
+        // Erros de campo do Laravel ("buyer.email", "tickets.0.holder_cpf").
+        for (const [key, messages] of Object.entries(result.fieldErrors)) {
+            if (!messages[0]) continue;
+            const match = /^tickets\.(\d+)\.(.+)$/.exec(key);
+            const seat = match ? seatAt(Number(match[1])) : undefined;
+            if (seat) {
+                const field = match?.[2] ?? "";
+                if (seatHolderOf(seat.seatId).other && (field === "holder_name" || field === "holder_cpf")) {
+                    fields[`seat.${seat.seatId}.${field}`] = messages[0];
+                } else {
+                    seats[seat.seatId] = messages[0];
+                }
+            } else {
+                fields[key] = messages[0];
+            }
+        }
+        if (reason === "seat_taken" && Array.isArray(result.context.seat_ids)) {
+            for (const seatId of result.context.seat_ids.map(Number)) seats[seatId] = SEAT_TAKEN_TEXT;
+        }
+        if (reason === "seat_captive" && Number.isInteger(Number(result.context.seat_id))) {
+            seats[Number(result.context.seat_id)] = SEAT_CAPTIVE_TEXT;
+        }
+        // Recusa de um ingresso: `context.index` (+ `context.field`).
+        const index = Number(result.context.index);
+        const seatPick = Number.isInteger(index) ? seatAt(index) : undefined;
+        if (seatPick && !seats[seatPick.seatId]) seats[seatPick.seatId] = reason === "seat_taken" ? SEAT_TAKEN_TEXT : text;
+        if (Number.isInteger(index) && index >= 0 && index < slots.length) {
+            const field =
+                reason === "session_closed"
+                    ? "type_id"
+                    : typeof result.context.field === "string"
+                      ? result.context.field
+                      : reason === "holder_is_member" || reason === "already_has_ticket"
+                        ? "holder_cpf"
+                        : "type_id";
+            fields[`tickets.${index}.${field}`] =
+                reason === "holder_is_member"
+                    ? "Este CPF é de sócio: o sócio compra o próprio ingresso entrando com o login de sócio."
+                    : reason === "already_has_ticket"
+                      ? flashData.title
+                      : text;
+        }
+        // `already_has_ticket` sem índice: destaca pelo CPF mascarado (`context.cpf`).
+        if (reason === "already_has_ticket" && !Number.isInteger(index)) {
+            slots.forEach((slot, i) => {
+                if (cpfMatchesMasked(personAt(slot, i).cpf, result.context.cpf)) fields[`tickets.${i}.holder_cpf`] = flashData.title;
+            });
+        }
+        return { fields, seats, coupon: couponText };
+    };
+
+    const quoteMarks = refusal ? marksFor(refusal) : { fields: {}, seats: {}, coupon: null };
+    const shownErrors: Record<string, string> = { ...quoteMarks.fields, ...errors };
+
+    // Recusa do `quote` que muda o evento (lote, estoque, lugar): relê, uma vez por pedido calculado.
+    const reloadedFor = useRef<string | null>(null);
+    useEffect(() => {
+        if (!refusal || quoteState.status !== "error" || reloadedFor.current === quoteState.key) return;
+        reloadedFor.current = quoteState.key;
+        if (EVENT_RELOAD_REASONS.has(refusal.reason ?? "")) onEventReload();
+    }, [refusal, quoteState, onEventReload]);
+
     const submit = async () => {
         if (busy.current) return;
-        const found = validate();
-        setErrors(found);
-        if (Object.keys(found).length > 0) {
+        setErrors(localIssues);
+        if (Object.keys(localIssues).length > 0) {
             showFlash({ tone: "alert", title: "Confira os campos marcados", text: "" });
             return;
         }
-        if (rows.length === 0 && cart.seats.length === 0) {
+        if (!hasItems) {
             showFlash({ tone: "alert", title: "Escolha ao menos um ingresso ou um lugar", text: "" });
             return;
         }
+        if (!canSubmit) return;
 
         busy.current = true;
         setPending(true);
@@ -306,102 +475,39 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         setCouponError(null);
         setSeatErrors({});
         try {
-            const tickets: GuestTicketItem[] = rows.map((row) => ({
-                type_id: row.typeId as number,
-                holder_name: row.name.trim(),
-                holder_cpf: onlyDigits(row.cpf),
-            }));
-            for (const seat of cart.seats) {
-                const holder = holderOf(seat.seatId);
-                tickets.push({
-                    type_id: seat.typeId,
-                    seat_id: seat.seatId,
-                    holder_name: (holder.other ? holder.name : buyer.name).trim(),
-                    holder_cpf: onlyDigits(holder.other ? holder.cpf : buyer.cpf),
-                });
-            }
-            const result = await createGuestOrder(
-                event.id,
-                { cpf: onlyDigits(buyer.cpf), name: buyer.name.trim(), email: buyer.email.trim(), phone: onlyDigits(buyer.phone) },
-                tickets,
-                coupon?.code ?? null
-            );
+            const body = payload();
+            const result = await createGuestOrder(event.id, body.buyer, body.tickets, coupon?.code ?? null);
             if (result.ok) {
+                saveBuyer(buyer);
                 router.push(orderHref(result.data.id, "guest"));
                 return;
             }
 
             const reason = result.reason ?? "";
-            if (COUPON_REASONS.has(reason)) {
-                setCouponError(refusalFlash(result).text || refusalFlash(result).title);
+            const marks = marksFor(result);
+            if (marks.coupon) {
+                setCouponError(marks.coupon);
                 return;
             }
-
-            // [sessões] A sessão da diária terminou: o tipo sai do(s) ingresso(s) e do carrinho de lugares.
+            // [sessões] A sessão da diária terminou: os ingressos dela saem do pedido.
             const closedType = reason === "session_closed" ? Number(result.context.type_id) : NaN;
-            const closedRows = Number.isInteger(closedType)
-                ? rows.flatMap((row, i) => (row.typeId === closedType ? [i] : []))
-                : [];
             if (Number.isInteger(closedType)) {
-                setRows((current) => current.map((row) => (row.typeId === closedType ? { ...row, typeId: null } : row)));
+                setSlots((list) => list.filter((slot) => slot.typeId !== closedType));
                 cart.removeTypes(new Set([closedType]));
+                setErrors({});
+            } else {
+                setErrors(marks.fields);
             }
-
-            // [lugares] Itens depois das entradas são os lugares do carrinho.
-            const seatAt = (i: number) => (i >= rows.length ? cart.seats[i - rows.length] : undefined);
-            const nextSeatErrors: Record<number, string> = {};
-
-            // Erros de campo do Laravel ("buyer.email", "tickets.0.holder_cpf").
-            const fieldErrors: Record<string, string> = {};
-            for (const [key, messages] of Object.entries(result.fieldErrors)) {
-                if (!messages[0]) continue;
-                const match = /^tickets\.(\d+)\.(.+)$/.exec(key);
-                const seat = match ? seatAt(Number(match[1])) : undefined;
-                if (seat) {
-                    const field = match?.[2] ?? "";
-                    if (holderOf(seat.seatId).other && (field === "holder_name" || field === "holder_cpf")) {
-                        fieldErrors[`seat.${seat.seatId}.${field}`] = messages[0];
-                    } else {
-                        nextSeatErrors[seat.seatId] = messages[0];
-                    }
-                } else {
-                    fieldErrors[key] = messages[0];
-                }
-            }
-            // Recusa de um ingresso: `context.index` (+ `context.field`).
-            const index = Number(result.context.index);
-            const seatPick = Number.isInteger(index) ? seatAt(index) : undefined;
-            if (seatPick && reason !== "seat_taken") {
-                nextSeatErrors[seatPick.seatId] = refusalFlash(result).text || refusalFlash(result).title;
-            }
+            // [lugares] Recusa de lugar no pedido: volta ao mapa relido.
+            const seatAt = (i: number) => (i >= slots.length ? cart.seats[i - slots.length] : undefined);
             if (SEAT_REASONS.has(reason) || reason === "map_not_found") cart.handleRefusal(result, seatAt);
-            closedRows.forEach((i) => {
-                fieldErrors[`tickets.${i}.type_id`] = SESSION_CLOSED_TEXT;
-            });
-            if (Number.isInteger(index) && index >= 0 && index < rows.length && reason !== "session_closed") {
-                const field =
-                    typeof result.context.field === "string"
-                        ? result.context.field
-                        : reason === "holder_is_member" || reason === "already_has_ticket"
-                          ? "holder_cpf"
-                          : "type_id";
-                fieldErrors[`tickets.${index}.${field}`] =
-                    reason === "holder_is_member"
-                        ? "Este CPF é de sócio: o sócio compra o próprio ingresso entrando com o login de sócio."
-                        : refusalFlash(result).text || refusalFlash(result).title;
-            }
-            // `already_has_ticket` sem índice: destaca pelo CPF mascarado (`context.cpf`).
-            if (reason === "already_has_ticket" && !Number.isInteger(index)) {
-                rows.forEach((row, i) => {
-                    if (cpfMatchesMasked(row.cpf, result.context.cpf)) {
-                        fieldErrors[`tickets.${i}.holder_cpf`] = refusalFlash(result, "", event.days).title;
-                    }
-                });
-            }
-            setErrors(fieldErrors);
-            setSeatErrors(nextSeatErrors);
+            setSeatErrors(reason === "seat_taken" || reason === "seat_captive" ? {} : marks.seats);
             const flashData = refusalFlash(result, "Não foi possível criar o pedido", event.days);
-            showFlash({ ...flashData, title: seatLimitTitle(result, cart.seats.length) ?? flashData.title });
+            showFlash({
+                ...flashData,
+                title: seatLimitTitle(result, cart.seats.length) ?? flashData.title,
+                text: reason === "session_closed" ? SESSION_CLOSED_TEXT : flashData.text,
+            });
             if (EVENT_RELOAD_REASONS.has(reason)) await onEventReload();
         } finally {
             busy.current = false;
@@ -409,103 +515,130 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         }
     };
 
-    const fieldClass = (key: string, full = false) =>
-        `${full ? style.fieldFull : style.field} ${errors[key] ? style.fieldInvalid : ""}`;
-    const fieldError = (key: string) => errors[key] && <span className={style.fieldError}>{errors[key]}</span>;
+    const fieldClass = (key: string, fullWidth = false) =>
+        `${fullWidth ? style.fieldFull : style.field} ${shownErrors[key] ? style.fieldInvalid : ""}`;
+    const fieldError = (key: string) => shownErrors[key] && <span className={style.fieldError}>{shownErrors[key]}</span>;
 
-    /** Uma opção de tipo: o preço, ou por que não está à venda. */
-    const typeOption = (type: TicketType, label: string) => {
+    /** Uma linha de tipo com o preço do lote atual e o −/+ (ou por que não está à venda). */
+    const stepper = (type: TicketType, label: string) => {
         const price = priceFor(type.lot, "guest");
         const buyable = isBuyable(type, "guest");
+        const count = countOf(type.id);
         const why =
-            closedTypeText(type, event.days)?.toLowerCase() ??
-            (!type.available ? "indisponível" : isMembersOnly(type.lot) ? "só para sócios" : "");
+            closedTypeText(type, event.days) ??
+            (!type.available ? "Indisponível" : isMembersOnly(type.lot) ? "Só para sócios" : null);
         return (
-            <option key={type.id} value={type.id} disabled={!buyable}>
-                {label}
-                {buyable && price !== null ? ` — ${formatBRL(price)}` : why ? ` (${why})` : ""}
-            </option>
+            <div key={type.id} className={`${style.stepRow} ${buyable ? "" : style.typeOff}`}>
+                <div className={style.stepInfo}>
+                    <strong>{label}</strong>
+                    <span className={style.hint}>
+                        {buyable && price !== null ? (
+                            <>
+                                <span className={style.mono}>{formatBRL(price)}</span>
+                                {type.lot?.name ? ` · ${type.lot.name}` : ""}
+                            </>
+                        ) : (
+                            why
+                        )}
+                    </span>
+                    {type.description && <span className={style.hint}>{type.description}</span>}
+                </div>
+                {(buyable || count > 0) && (
+                    <div className={style.stepper} role="group" aria-label={`Quantidade de ${label}`}>
+                        <button
+                            type="button"
+                            onClick={() => removeSlot(type.id)}
+                            disabled={pending || count === 0}
+                            aria-label={`Menos um ${label}`}
+                        >
+                            <FontAwesomeIcon icon={faMinus} />
+                        </button>
+                        <output aria-live="polite">{count}</output>
+                        <button
+                            type="button"
+                            onClick={() => addSlot(type.id)}
+                            disabled={pending || full || !buyable}
+                            aria-label={`Mais um ${label}`}
+                        >
+                            <FontAwesomeIcon icon={faPlus} />
+                        </button>
+                    </div>
+                )}
+            </div>
         );
     };
 
-    /**
-     * [sessões] Data → horário → tipo. Data com um item só pula o horário. O
-     * tipo de um horário só, à venda, já vem escolhido.
-     */
-    const sessionFields = (row: Row, index: number): ReactNode => {
-        const date = row.date && row.date !== PASSPORT ? groups.dates.find((item) => item.date === row.date) : undefined;
-        const dayGroup = date?.days.find((group) => group.day.id === row.dayId);
-        const types = row.date === PASSPORT ? groups.passport : (dayGroup?.types ?? []);
-        const pickDay = (dayId: number | null, dateKey: string | null) => {
-            const group = groups.dates.find((item) => item.date === dateKey)?.days.find((item) => item.day.id === dayId);
-            const choices = dateKey === PASSPORT ? groups.passport : (group?.types ?? []);
-            const open = choices.filter((type) => isBuyable(type, "guest"));
-            setRow(index, { date: dateKey, dayId, typeId: open.length === 1 ? open[0].id : null });
-        };
+    /** Os tipos de entrada: um dia só; ou por data (e horário) e o passaporte. */
+    const typeChooser = () => {
+        if (!event.multi_day) return <div className={style.stepList}>{groups.single.map((type) => stepper(type, type.name))}</div>;
         return (
-            <>
-                <div className={fieldClass(`tickets.${index}.date`)}>
-                    <label htmlFor={`data-${row.key}`}>Data</label>
-                    <select
-                        id={`data-${row.key}`}
-                        value={row.date ?? ""}
-                        onChange={(e) => {
-                            const value = e.target.value || null;
-                            const picked = groups.dates.find((item) => item.date === value);
-                            // Data com um item só: o horário já está escolhido.
-                            pickDay(picked && !picked.sessions ? picked.days[0].day.id : null, value);
-                        }}
-                        disabled={pending}
-                    >
-                        <option value="">Escolha a data</option>
-                        {groups.dates.map((item) => (
-                            <option key={item.date} value={item.date} disabled={item.closed}>
-                                {item.label}
-                                {item.sessions ? ` · ${item.days.length} horários` : ""}
-                                {item.closed ? " (encerrado)" : ""}
-                            </option>
-                        ))}
-                        {groups.passport.length > 0 && <option value={PASSPORT}>Passaporte (todos os dias)</option>}
-                    </select>
-                </div>
-                {date?.sessions && (
-                    <div className={fieldClass(`tickets.${index}.day`)}>
-                        <label htmlFor={`horario-${row.key}`}>Horário</label>
-                        <select
-                            id={`horario-${row.key}`}
-                            value={row.dayId ?? ""}
-                            onChange={(e) => pickDay(e.target.value ? Number(e.target.value) : null, row.date)}
-                            disabled={pending}
-                        >
-                            <option value="">Escolha o horário</option>
-                            {date.days.map(({ day }) => (
-                                <option key={day.id} value={day.id} disabled={day.closed}>
-                                    {formatDayHours(day) || day.label}
-                                    {day.name ? ` · ${day.name}` : ""}
-                                    {day.closed ? " (sessão encerrada)" : ""}
-                                </option>
-                            ))}
-                        </select>
+            <div className={style.stack}>
+                {groups.passport.length > 0 && (
+                    <div className={style.stepGroup}>
+                        <span className={style.stepGroupTitle}>Passaporte · vale todos os dias</span>
+                        <div className={style.stepList}>{groups.passport.map((type) => stepper(type, type.name))}</div>
                     </div>
                 )}
-                <div className={fieldClass(`tickets.${index}.type_id`, true)}>
-                    <label htmlFor={`tipo-${row.key}`}>Tipo</label>
-                    <select
-                        id={`tipo-${row.key}`}
-                        value={row.typeId ?? ""}
-                        onChange={(e) => setRow(index, { typeId: e.target.value ? Number(e.target.value) : null })}
-                        disabled={pending || types.length === 0}
-                    >
-                        <option value="">
-                            {row.date === null ? "Escolha a data primeiro" : row.date !== PASSPORT && row.dayId === null ? "Escolha o horário primeiro" : "Escolha o tipo"}
-                        </option>
-                        {types.map((type) => typeOption(type, type.name))}
-                    </select>
-                    {fieldError(`tickets.${index}.type_id`)}
-                </div>
-            </>
+                {groups.dates.map((date) => (
+                    <div key={date.date} className={style.stepGroup}>
+                        <span className={style.stepGroupTitle}>
+                            {date.sessions ? date.label : date.days[0]?.day.label ?? date.label}
+                            {!date.sessions && date.days[0] && (
+                                <span className={style.dayHours}>{formatDayHours(date.days[0].day)}</span>
+                            )}
+                            {date.closed && <span className={style.taken}> · Encerrado</span>}
+                        </span>
+                        {date.days.map(({ day, types }) => (
+                            <Fragment key={day.id}>
+                                {date.sessions && (
+                                    <span className={style.sessionDate}>
+                                        {formatDayHours(day)}
+                                        {day.name ? ` · ${day.name}` : ""}
+                                    </span>
+                                )}
+                                {types.length === 0 ? (
+                                    <span className={style.hint}>
+                                        Sem ingresso à venda {date.sessions ? "neste horário" : "neste dia"}.
+                                    </span>
+                                ) : (
+                                    <div className={style.stepList}>{types.map((type) => stepper(type, type.name))}</div>
+                                )}
+                            </Fragment>
+                        ))}
+                    </div>
+                ))}
+            </div>
         );
     };
+
+    const preview: PreviewLine[] = [
+        ...slots.map((slot, index) => {
+            const type = typeById.get(slot.typeId);
+            const price = type ? priceFor(type.lot, "guest") ?? 0 : 0;
+            const name = personAt(slot, index).name.trim();
+            return {
+                key: slot.key,
+                label: `${name || `Ingresso ${index + 1}`} · ${type ? typeLabel(type, event.days) : ""}`,
+                price,
+                discount: couponPreviewDiscount(coupon, slot.typeId, price, "guest"),
+            };
+        }),
+        ...cart.seats.map((seat) => {
+            const holder = seatHolderOf(seat.seatId);
+            const name = (holder.other ? holder.name : buyer.name).trim();
+            return {
+                key: `seat-${seat.seatId}`,
+                label: `${name || "Responsável"} · ${seatName(seat.typeName, seat.label)} · ${placesText(seat.places)} (não é entrada)`,
+                price: seat.price,
+                discount: couponPreviewDiscount(coupon, seat.typeId, seat.price, "guest"),
+            };
+        }),
+    ];
+    const total = quoteTotal(
+        quoteState,
+        quoteKey,
+        preview.reduce((sum, line) => sum + line.price - line.discount, 0)
+    );
 
     return (
         <div className={style.stack}>
@@ -523,11 +656,98 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
                 </Note>
             )}
 
+            <section className={ui.section} aria-labelledby="ingressos-pedido">
+                <div className={ui.sectionHead}>
+                    <h2 className={ui.sectionTitle} id="ingressos-pedido">
+                        Ingressos
+                    </h2>
+                    <span className={ui.muted}>
+                        Um por pessoa{max !== null ? ` · até ${max} por pedido` : ""}.
+                    </span>
+                </div>
+                {typeChooser()}
+                {full && <span className={style.hint}>Você chegou ao limite de {max} ingressos por pedido.</span>}
+            </section>
+
+            <SeatSection
+                event={event}
+                kind="guest"
+                cart={cart}
+                max={max}
+                errors={{ ...quoteMarks.seats, ...seatErrors }}
+                disabled={pending}
+                renderHolder={(seat) => {
+                    const holder = seatHolderOf(seat.seatId);
+                    const key = (field: string) => `seat.${seat.seatId}.${field}`;
+                    return (
+                        <>
+                            <label className={style.choiceRow}>
+                                <input
+                                    type="checkbox"
+                                    className={style.check}
+                                    checked={!holder.other}
+                                    onChange={(e) => setSeatHolder(seat.seatId, { other: !e.target.checked })}
+                                    disabled={pending}
+                                />
+                                Responsável: quem está comprando{!holder.other && buyer.name.trim() ? ` (${buyer.name.trim()})` : ""}
+                            </label>
+                            {holder.other && (
+                                <div className={style.fieldGrid}>
+                                    <div className={fieldClass(key("holder_name"))}>
+                                        <label htmlFor={`resp-nome-${seat.seatId}`}>Nome do responsável</label>
+                                        <input
+                                            id={`resp-nome-${seat.seatId}`}
+                                            value={holder.name}
+                                            onChange={(e) => setSeatHolder(seat.seatId, { name: e.target.value })}
+                                            disabled={pending}
+                                        />
+                                        {fieldError(key("holder_name"))}
+                                    </div>
+                                    <div className={fieldClass(key("holder_cpf"))}>
+                                        <label htmlFor={`resp-cpf-${seat.seatId}`}>CPF do responsável</label>
+                                        <input
+                                            id={`resp-cpf-${seat.seatId}`}
+                                            inputMode="numeric"
+                                            className={style.mono}
+                                            placeholder="000.000.000-00"
+                                            value={holder.cpf}
+                                            onChange={(e) => setSeatHolder(seat.seatId, { cpf: maskCpf(e.target.value) })}
+                                            disabled={pending}
+                                        />
+                                        {fieldError(key("holder_cpf"))}
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    );
+                }}
+            />
+
             <section className={ui.panel} aria-labelledby="comprador">
                 <h2 className={ui.sectionTitle} id="comprador">
                     Seus dados
                 </h2>
-                <p className={style.hint}>Para onde enviamos os ingressos e o link do pedido. Você não precisa ser um dos que vão usar.</p>
+                <p className={style.hint}>
+                    Para onde enviamos os ingressos e o link do pedido.
+                    {remembered && (
+                        <>
+                            {" "}
+                            Preenchemos com os dados da sua última compra neste aparelho.{" "}
+                            <button
+                                type="button"
+                                className={ui.linkButton}
+                                onClick={() => {
+                                    forgetBuyer();
+                                    setRemembered(false);
+                                    setBuyer((currentBuyer) => ({ ...currentBuyer, name: "", email: "", phone: "" }));
+                                }}
+                                disabled={pending}
+                            >
+                                Não sou eu
+                            </button>
+                        </>
+                    )}
+                </p>
                 <div className={style.fieldGrid}>
                     <div className={fieldClass("buyer.name", true)}>
                         <label htmlFor="comprador-nome">Nome completo</label>
@@ -577,148 +797,89 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
                 </div>
             </section>
 
-            <section className={ui.section} aria-labelledby="ingressos-pedido">
-                <div className={ui.sectionHead}>
-                    <h2 className={ui.sectionTitle} id="ingressos-pedido">
-                        Ingressos
-                    </h2>
-                    <span className={ui.muted}>
-                        Um por pessoa, com nome e CPF de quem vai entrar{max !== null ? ` · até ${max} por pedido` : ""}.
-                    </span>
-                </div>
-
-                {rows.map((row, index) => {
-                    const hasError = Object.keys(errors).some((key) => key.startsWith(`tickets.${index}.`));
-                    return (
-                        <div key={row.key} className={`${style.ticketRow} ${hasError ? style.ticketRowError : ""}`}>
-                            <div className={style.ticketRowHead}>
-                                <span className={style.ticketRowTitle}>Ingresso {index + 1}</span>
-                                <div className={style.row}>
+            {slots.length > 0 && (
+                <section className={ui.section} aria-labelledby="quem-usa">
+                    <div className={ui.sectionHead}>
+                        <h2 className={ui.sectionTitle} id="quem-usa">
+                            Quem vai usar
+                        </h2>
+                        <span className={ui.muted}>O ingresso é nominal: nome e CPF de quem vai entrar.</span>
+                    </div>
+                    {slots.map((slot, index) => {
+                        const type = typeById.get(slot.typeId);
+                        const holder = holderAt(slot);
+                        const mine = index === 0 && forMe;
+                        const hasError = Object.keys(shownErrors).some((key) => key.startsWith(`tickets.${index}.`));
+                        return (
+                            <div key={slot.key} className={`${style.ticketRow} ${hasError ? style.ticketRowError : ""}`}>
+                                <div className={style.ticketRowHead}>
+                                    <span className={style.ticketRowTitle}>
+                                        Ingresso {index + 1}
+                                        {type && <span className={ui.muted}> · {typeLabel(type, event.days)}</span>}
+                                    </span>
                                     <button
                                         type="button"
                                         className={ui.linkButton}
-                                        onClick={() => setRow(index, { name: buyer.name, cpf: buyer.cpf })}
-                                        disabled={pending || (!buyer.name && !buyer.cpf)}
+                                        onClick={() => removeSlot(slot.typeId, slot.key)}
+                                        disabled={pending}
+                                        aria-label={`Tirar o ingresso ${index + 1}`}
                                     >
-                                        É para mim
+                                        <FontAwesomeIcon icon={faTrashCan} /> Tirar
                                     </button>
-                                    {(rows.length > 1 || cart.seats.length > 0) && (
-                                        <button
-                                            type="button"
-                                            className={ui.linkButton}
-                                            onClick={() => removeRow(index)}
-                                            disabled={pending}
-                                            aria-label={`Remover ingresso ${index + 1}`}
-                                        >
-                                            <FontAwesomeIcon icon={faTrashCan} /> Remover
-                                        </button>
-                                    )}
                                 </div>
-                            </div>
-                            <div className={style.fieldGrid}>
-                                {sessions ? (
-                                    sessionFields(row, index)
-                                ) : (
-                                    <div className={fieldClass(`tickets.${index}.type_id`, true)}>
-                                        <label htmlFor={`tipo-${row.key}`}>Tipo</label>
-                                        <select
-                                            id={`tipo-${row.key}`}
-                                            value={row.typeId ?? ""}
-                                            onChange={(e) => setRow(index, { typeId: e.target.value ? Number(e.target.value) : null })}
+                                {index === 0 && (
+                                    <label className={style.choiceRow}>
+                                        <input
+                                            type="checkbox"
+                                            className={style.check}
+                                            checked={forMe}
+                                            onChange={(e) => {
+                                                setForMe(e.target.checked);
+                                                clearTicketErrors();
+                                            }}
                                             disabled={pending}
-                                        >
-                                            <option value="">Escolha o tipo</option>
-                                            {event.types
-                                                .filter((type) => !isSeatType(type))
-                                                .map((type) => typeOption(type, typeLabel(type, event.days)))}
-                                        </select>
-                                        {fieldError(`tickets.${index}.type_id`)}
+                                        />
+                                        O ingresso é para mim{forMe && buyer.name.trim() ? ` (${buyer.name.trim()})` : ""}
+                                    </label>
+                                )}
+                                {mine ? (
+                                    <>
+                                        {fieldError("tickets.0.holder_cpf")}
+                                        {fieldError("tickets.0.holder_name")}
+                                    </>
+                                ) : (
+                                    <div className={style.fieldGrid}>
+                                        <div className={fieldClass(`tickets.${index}.holder_name`)}>
+                                            <label htmlFor={`nome-${slot.key}`}>Nome de quem vai usar</label>
+                                            <input
+                                                id={`nome-${slot.key}`}
+                                                value={holder.name}
+                                                onChange={(e) => setHolderAt(slot, index, { name: e.target.value })}
+                                                disabled={pending}
+                                            />
+                                            {fieldError(`tickets.${index}.holder_name`)}
+                                        </div>
+                                        <div className={fieldClass(`tickets.${index}.holder_cpf`)}>
+                                            <label htmlFor={`cpf-${slot.key}`}>CPF de quem vai usar</label>
+                                            <input
+                                                id={`cpf-${slot.key}`}
+                                                inputMode="numeric"
+                                                className={style.mono}
+                                                placeholder="000.000.000-00"
+                                                value={holder.cpf}
+                                                onChange={(e) => setHolderAt(slot, index, { cpf: maskCpf(e.target.value) })}
+                                                disabled={pending}
+                                            />
+                                            {fieldError(`tickets.${index}.holder_cpf`)}
+                                        </div>
                                     </div>
                                 )}
-
-                                <div className={fieldClass(`tickets.${index}.holder_name`)}>
-                                    <label htmlFor={`nome-${row.key}`}>Nome de quem vai usar</label>
-                                    <input id={`nome-${row.key}`} value={row.name} onChange={(e) => setRow(index, { name: e.target.value })} disabled={pending} />
-                                    {fieldError(`tickets.${index}.holder_name`)}
-                                </div>
-                                <div className={fieldClass(`tickets.${index}.holder_cpf`)}>
-                                    <label htmlFor={`cpf-${row.key}`}>CPF de quem vai usar</label>
-                                    <input
-                                        id={`cpf-${row.key}`}
-                                        inputMode="numeric"
-                                        className={style.mono}
-                                        placeholder="000.000.000-00"
-                                        value={row.cpf}
-                                        onChange={(e) => setRow(index, { cpf: maskCpf(e.target.value) })}
-                                        disabled={pending}
-                                    />
-                                    {fieldError(`tickets.${index}.holder_cpf`)}
-                                </div>
+                                {fieldError(`tickets.${index}.type_id`)}
                             </div>
-                        </div>
-                    );
-                })}
-
-                {(max === null || rows.length < max) && (
-                    <button type="button" className={`${ui.btn} ${ui.btnSecondary}`} onClick={addRow} disabled={pending} style={{ alignSelf: "flex-start" }}>
-                        <FontAwesomeIcon icon={faPlus} /> {rows.length === 0 ? "Adicionar ingresso" : "Mais um ingresso"}
-                    </button>
-                )}
-            </section>
-
-            <SeatSection
-                event={event}
-                kind="guest"
-                cart={cart}
-                max={max}
-                errors={seatErrors}
-                disabled={pending}
-                renderHolder={(seat) => {
-                    const holder = holderOf(seat.seatId);
-                    const key = (field: string) => `seat.${seat.seatId}.${field}`;
-                    return (
-                        <>
-                            <label className={style.choiceRow}>
-                                <input
-                                    type="checkbox"
-                                    className={style.check}
-                                    checked={!holder.other}
-                                    onChange={(e) => setHolder(seat.seatId, { other: !e.target.checked })}
-                                    disabled={pending}
-                                />
-                                Responsável: quem está comprando{!holder.other && buyer.name.trim() ? ` (${buyer.name.trim()})` : ""}
-                            </label>
-                            {holder.other && (
-                                <div className={style.fieldGrid}>
-                                    <div className={fieldClass(key("holder_name"))}>
-                                        <label htmlFor={`resp-nome-${seat.seatId}`}>Nome do responsável</label>
-                                        <input
-                                            id={`resp-nome-${seat.seatId}`}
-                                            value={holder.name}
-                                            onChange={(e) => setHolder(seat.seatId, { name: e.target.value })}
-                                            disabled={pending}
-                                        />
-                                        {fieldError(key("holder_name"))}
-                                    </div>
-                                    <div className={fieldClass(key("holder_cpf"))}>
-                                        <label htmlFor={`resp-cpf-${seat.seatId}`}>CPF do responsável</label>
-                                        <input
-                                            id={`resp-cpf-${seat.seatId}`}
-                                            inputMode="numeric"
-                                            className={style.mono}
-                                            placeholder="000.000.000-00"
-                                            value={holder.cpf}
-                                            onChange={(e) => setHolder(seat.seatId, { cpf: maskCpf(e.target.value) })}
-                                            disabled={pending}
-                                        />
-                                        {fieldError(key("holder_cpf"))}
-                                    </div>
-                                </div>
-                            )}
-                        </>
-                    );
-                }}
-            />
+                        );
+                    })}
+                </section>
+            )}
 
             <section className={ui.panel} aria-labelledby="resumo-nao-socio">
                 <h2 className={ui.sectionTitle} id="resumo-nao-socio">
@@ -732,51 +893,21 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
                         setCoupon(next);
                         setCouponError(null);
                     }}
-                    error={couponError}
+                    error={couponError ?? quoteMarks.coupon}
                     disabled={pending}
                 />
-                <ul className={style.summary}>
-                    {lines.map(({ row, label, price, discount }, index) => (
-                        <li key={row.key} className={style.summaryLine}>
-                            <span>
-                                {row.name.trim() || `Ingresso ${index + 1}`}
-                                {label && <span className={ui.muted}> · {label}</span>}
-                            </span>
-                            <span>
-                                {label ? (
-                                    <>
-                                        {discount > 0 && <span className={style.strike}>{formatBRL(price)}</span>}
-                                        {formatBRL(price - discount)}
-                                    </>
-                                ) : (
-                                    "—"
-                                )}
-                            </span>
-                        </li>
-                    ))}
-                    {seatLines.map(({ seat, holder, discount }) => (
-                        <li key={`seat-${seat.seatId}`} className={style.summaryLine}>
-                            <span>
-                                {holder || "Responsável"}
-                                <span className={ui.muted}>
-                                    {" "}
-                                    · {seatName(seat.typeName, seat.label)} · {placesText(seat.places)} (não é entrada)
-                                </span>
-                            </span>
-                            <span>
-                                {discount > 0 && <span className={style.strike}>{formatBRL(seat.price)}</span>}
-                                {formatBRL(seat.price - discount)}
-                            </span>
-                        </li>
-                    ))}
-                </ul>
-                <div className={style.summaryTotal}>
-                    <span>Total{coupon ? " (prévia)" : ""}</span>
-                    <span>{formatBRL(total)}</span>
-                </div>
+                <QuoteSummary
+                    event={event}
+                    state={quoteState}
+                    quoteKey={quoteKey}
+                    preview={preview}
+                    emptyHint={`Escolha os ingressos${event.has_map ? " (ou um lugar no mapa)" : ""} com o − e o +.`}
+                    incompleteHint="Complete seus dados e os de quem vai usar para ver o total final."
+                    onRetry={retryQuote}
+                />
                 <p className={style.hint}>
-                    O valor final é o do pedido, calculado pelo clube. Os lugares ficam guardados por alguns minutos
-                    enquanto você paga. Enviamos os ingressos e o link do pedido para o seu e-mail.
+                    O total é calculado pelo clube na hora. Ao reservar, os ingressos ficam guardados por alguns
+                    minutos enquanto você paga. Enviamos os ingressos e o link do pedido para o seu e-mail.
                 </p>
             </section>
 
@@ -785,10 +916,15 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
             <div className={style.actionBar}>
                 <div className={style.actionTotal}>
                     <strong>{formatBRL(total)}</strong>
-                    <span>{itemsCountText(rows.length, cart.seats.length)} · o pagamento vem em seguida</span>
+                    <span>{itemsCountText(slots.length, cart.seats.length)} · o pagamento vem em seguida</span>
                 </div>
-                <button type="button" className={`${ui.btn} ${ui.btnPrimary}`} onClick={submit} disabled={pending}>
-                    {pending ? "Reservando..." : "Reservar e pagar"}
+                <button
+                    type="button"
+                    className={`${ui.btn} ${ui.btnPrimary}`}
+                    onClick={submit}
+                    disabled={pending || (quoteKey !== null && !canSubmit)}
+                >
+                    {pending ? "Reservando..." : quoteKey !== null && !canSubmit && !refusal ? "Calculando..." : "Reservar e pagar"}
                 </button>
             </div>
         </div>

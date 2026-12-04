@@ -95,6 +95,44 @@ export interface SocialCalendar {
 }
 
 /**
+ * Caminho "Calendário › Local" (`GET social/calendar`): quantos espaços
+ * sociais ativos estão livres em cada dia do mês. `available: 0` = dia que
+ * não dá para escolher — passado, fora da janela ou tudo reservado; o site
+ * não precisa saber qual.
+ */
+export interface SocialDayCount {
+    /** AAAA-MM-DD. */
+    date: string;
+    available: number;
+    /** Espaços ativos (do grupo, se o filtro veio). */
+    total: number;
+}
+
+export interface SocialMonthCounts {
+    month: string;
+    place_group_id: number | null;
+    /** Todos os dias do mês, em ordem. */
+    days: SocialDayCount[];
+}
+
+/**
+ * Espaço na lista de um dia (`GET social/availability/day`): o mesmo formato
+ * de `social/groups/{id}/places`, mais o grupo e o status do dia.
+ */
+export interface SocialDayPlace extends SocialPlace {
+    group: { id: number; name: string } | null;
+    /** Mesmos valores do `social/availability`; só `available` reserva. */
+    status: SocialDayStatus | string;
+}
+
+export interface SocialDayPlaces {
+    date: string;
+    place_group_id: number | null;
+    /** Já na ordem da Lara: livres primeiro, depois por grupo e nome. Não reordenar. */
+    places: SocialDayPlace[];
+}
+
+/**
  * Item do catálogo: bebida (`GET social/beverages`) ou mesa/cadeira/jogo
  * (`GET social/furniture`). Os dois vão no mesmo `items` do pedido, por
  * `item_id`; distinguem-se pela `category`.
@@ -161,6 +199,21 @@ export interface SocialGuest {
     cpf: string;
 }
 
+/**
+ * Contrato da reserva. A secretaria pode gerá-lo na Lara a partir de um modelo
+ * (o sócio assina no balcão, pelo link do e-mail — tela `/assinar` — ou pelo
+ * gov.br) ou fazê-lo em papel e marcar "contrato ok" à mão.
+ * - `ok`: contrato ok, o que libera a aprovação pela secretaria;
+ * - `status`: documento na Lara — `null` (não há: sem modelo, não gerado ou
+ *   cancelado), `preparing`, `awaiting_signature` (falta alguém assinar; o site
+ *   não sabe quem) ou `signed`. Nunca exibir cru.
+ * A API não devolve o link de assinatura, de propósito: ele vai só por e-mail.
+ */
+export interface SocialContract {
+    ok: boolean;
+    status: "preparing" | "awaiting_signature" | "signed" | string | null;
+}
+
 export interface SocialBooking {
     id: number;
     /** É este id que vai no pagamento. */
@@ -207,9 +260,12 @@ export interface SocialBooking {
     guest_limit: number;
     guests: SocialGuest[];
     guests_editable_until: string | null;
+    /** Etapa do contrato da reserva (desde 01/12/2026). Ver `SocialContract`. */
+    contract: SocialContract;
     /**
      * Pode editar a pré-reserva (`PUT social/bookings/{id}`): só em `requested`
-     * e antes de a secretaria marcar o contrato como ok. Não deduzir pelo `stage`.
+     * e antes de o contrato ser gerado na Lara (ou marcado ok à mão). Não deduzir
+     * pelo `stage` nem pelo `contract`.
      */
     can_edit: boolean;
     can_pay: boolean;
@@ -410,6 +466,35 @@ function toCalendar(raw: unknown): SocialCalendar {
     };
 }
 
+function toMonthCounts(raw: unknown): SocialMonthCounts {
+    const obj = asObj(raw);
+    return {
+        month: String(obj.month ?? ""),
+        place_group_id: toNumberOrNull(obj.place_group_id),
+        days: listOf(obj.days, "days").map((day) => {
+            const d = asObj(day);
+            return { date: String(d.date ?? ""), available: toNumber(d.available), total: toNumber(d.total) };
+        }),
+    };
+}
+
+function toDayPlaces(raw: unknown): SocialDayPlaces {
+    const obj = asObj(raw);
+    return {
+        date: String(obj.date ?? ""),
+        place_group_id: toNumberOrNull(obj.place_group_id),
+        places: listOf(obj.places, "places").map((item): SocialDayPlace => {
+            const i = asObj(item);
+            const group = i.group && typeof i.group === "object" ? asObj(i.group) : null;
+            return {
+                ...toPlace(item),
+                group: group ? { id: toNumber(group.id), name: String(group.name ?? "") } : null,
+                status: String(i.status ?? ""),
+            };
+        }),
+    };
+}
+
 function toCatalogItem(raw: unknown, fallbackCategory: string): SocialCatalogItem {
     const obj = asObj(raw);
     return {
@@ -515,6 +600,7 @@ function toBooking(raw: unknown): SocialBooking {
         guest_limit: toNumber(obj.guest_limit),
         guests: listOf(obj.guests, "guests").map(toGuest),
         guests_editable_until: toStringOrNull(obj.guests_editable_until),
+        contract: toContract(obj.contract),
         can_edit: obj.can_edit === true,
         can_pay: obj.can_pay === true,
         can_cancel: obj.can_cancel === true,
@@ -522,6 +608,12 @@ function toBooking(raw: unknown): SocialBooking {
         refusal_reason: toStringOrNull(obj.refusal_reason),
         cancel_reason: toStringOrNull(obj.cancel_reason),
     };
+}
+
+/** Sem `contract` (Lara antiga) = sem documento e não ok: mantém o texto de antes. */
+function toContract(raw: unknown): SocialContract {
+    const obj = raw && typeof raw === "object" ? asObj(raw) : {};
+    return { ok: obj.ok === true, status: toStringOrNull(obj.status) };
 }
 
 function toGuest(raw: unknown): SocialGuest {
@@ -615,6 +707,33 @@ export async function fetchSocialCalendar(placeId: number, month: string): Promi
     const response = await API_CONSUME("GET", `social/availability?${query.toString()}`);
     if (!response.ok) return failure(response.status, response.data, response.message);
     return { ok: true, status: response.status, data: toCalendar(response.data) };
+}
+
+/**
+ * Livres por dia no mês, somando todos os espaços sociais ativos (ou só os de
+ * um grupo). `month` no formato AAAA-MM. Sem cache: muda a cada pré-reserva.
+ */
+export async function fetchSocialMonthCounts(
+    month: string,
+    groupId: number | null = null
+): Promise<SocialResult<SocialMonthCounts>> {
+    const query = new URLSearchParams({ month });
+    if (groupId) query.set("place_group_id", String(groupId));
+    const response = await API_CONSUME("GET", `social/calendar?${query.toString()}`);
+    if (!response.ok) return failure(response.status, response.data, response.message);
+    return { ok: true, status: response.status, data: toMonthCounts(response.data) };
+}
+
+/** Todos os espaços (ou os de um grupo) num dia, com o status. `date` no formato AAAA-MM-DD. */
+export async function fetchSocialDayPlaces(
+    date: string,
+    groupId: number | null = null
+): Promise<SocialResult<SocialDayPlaces>> {
+    const query = new URLSearchParams({ date });
+    if (groupId) query.set("place_group_id", String(groupId));
+    const response = await API_CONSUME("GET", `social/availability/day?${query.toString()}`);
+    if (!response.ok) return failure(response.status, response.data, response.message);
+    return { ok: true, status: response.status, data: toDayPlaces(response.data) };
 }
 
 /** Bebidas ativas. */

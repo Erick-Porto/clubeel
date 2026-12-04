@@ -1120,3 +1120,158 @@
 .calendarMonth::first-letter {
   text-transform: uppercase;
 }
+
+/* ------------------------------------------- Dois caminhos: pelo espaço / pela data */
+
+.pathSwitch {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  max-width: 520px;
+}
+
+.pathOption {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  color: var(--ink-2);
+  font-weight: 700;
+  font-size: 14.5px;
+  white-space: nowrap;
+  transition: background-color .15s, color .15s;
+}
+
+.pathOption:hover {
+  color: var(--ink);
+}
+
+.pathOption:focus-visible {
+  outline: 2px solid var(--grena);
+  outline-offset: 2px;
+}
+
+.pathOptionActive,
+.pathOptionActive:hover {
+  background: rgb(var(--c));
+  color: rgb(var(--ci));
+}
+
+@media (max-width: 480px) {
+  .pathSwitch {
+    max-width: none;
+  }
+
+  .pathOption {
+    gap: 6px;
+    padding: 8px 6px;
+    font-size: 13px;
+  }
+
+  .pathOption > svg {
+    display: none;
+  }
+}
+
+/* Filtro de grupo (Todos, Churrasqueiras, Salões...) */
+.filterChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterChip {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.filterChip:hover {
+  color: var(--ink);
+  border-color: rgb(var(--grena-rgb) / .5);
+}
+
+.filterChip:focus-visible {
+  outline: 2px solid var(--grena);
+  outline-offset: 2px;
+}
+
+.filterChipActive,
+.filterChipActive:hover {
+  background: var(--grena);
+  border-color: var(--grena);
+  color: #fff;
+}
+
+/* Calendário com "N livres" em cada dia */
+.byDateCalendar {
+  max-width: 640px;
+}
+
+.dayCount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  line-height: 1.1;
+}
+
+.dayFree {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+@media (max-width: 520px) {
+  /* Celular: só o número de livres, para caber na célula. */
+  .dayFreeWord {
+    display: none;
+  }
+}
+
+/* Cartão de espaço na lista de um dia */
+.placeKicker {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--ink-3);
+}
+
+.placeTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+button.placeAction {
+  border: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.placeCardDimmed > :not(.placeBody) {
+  opacity: .55;
+}
+
+.placeCardDimmed .placeBody > :not(.placeTitleRow) {
+  opacity: .6;
+}

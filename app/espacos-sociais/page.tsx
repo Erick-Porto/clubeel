@@ -7,6 +7,9 @@
  * análise da secretaria antes do pagamento. Esta tela só mostra o catálogo
  * que a Lara devolve (`social/groups` e `social/groups/{id}/places`) — preço,
  * capacidade, convidados e regras como vieram.
+ *
+ * É o caminho "Local › Calendário". O outro, "Calendário › Local", mora em
+ * `/espacos-sociais/por-data`; o seletor no topo leva de um ao outro.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -16,7 +19,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
     faArrowRight,
     faChampagneGlasses,
-    faImages,
     faCircleExclamation,
     faMagnifyingGlass,
     faRotateRight,
@@ -29,9 +31,10 @@ import Header from "../components/Common/header";
 import Footer from "../components/Common/footer";
 import { Loading, LoadingScreen } from "../components/Common/loading";
 import ReplayNotice from "../components/Replay/ReplayNotice";
-import SocialPlaceFacts from "../components/Social/SocialPlaceFacts";
+import SocialPathSwitch from "../components/Social/SocialPathSwitch";
+import SocialPlaceCard from "../components/Social/SocialPlaceCard";
 import { SocialCover } from "../components/UI/covers";
-import { Media, MediaTag, PageHeader, SearchBar, matchesSearch } from "../components/UI/ui";
+import { PageHeader, SearchBar, matchesSearch } from "../components/UI/ui";
 import {
     fetchSocialGroupPlaces,
     fetchSocialGroups,
@@ -39,8 +42,7 @@ import {
     type SocialGroup,
     type SocialPlace,
 } from "../../services/social-api";
-import { formatBRL, socialSlug } from "../../utils/social";
-import { capaSrc, fotoSrc } from "../../utils/social-fotos";
+import { socialSlug } from "../../utils/social";
 
 interface GroupWithPlaces {
     group: SocialGroup;
@@ -150,40 +152,18 @@ export default function SocialSpacesPage() {
 
                             <div className={style.placeGrid}>
                                 {places.map((place) => (
-                                    <article key={place.id} className={style.placeCard}>
-                                        <Media
-                                            src={
-                                                // Sem capa, a miniatura da primeira foto da galeria.
-                                                capaSrc(place.image, place.photos) ??
-                                                fotoSrc(place.photos[0]?.thumb_path ?? place.photos[0]?.path)
-                                            }
-                                            alt={`Foto de ${place.name}`}
-                                            area="social"
-                                            icon={faChampagneGlasses}
-                                            ratio="wide"
-                                        >
-                                            <MediaTag>
-                                                <span className={ui.mono}>{formatBRL(place.price)}</span>&nbsp;/ diária
-                                            </MediaTag>
-                                            {place.photos.length > 0 && (
-                                                <MediaTag side="right" icon={faImages}>
-                                                    {place.photos.length} foto{place.photos.length === 1 ? "" : "s"}
-                                                </MediaTag>
-                                            )}
-                                        </Media>
-                                        <div className={style.placeBody}>
-                                            <h3 className={style.placeName}>{place.name}</h3>
-                                            <SocialPlaceFacts place={place} />
-                                        </div>
-                                        <div className={style.placeFoot}>
+                                    <SocialPlaceCard
+                                        key={place.id}
+                                        place={place}
+                                        footer={
                                             <Link
                                                 href={`/espacos-sociais/${socialSlug(group.name, group.id)}/${socialSlug(place.name, place.id)}`}
                                                 className={style.placeAction}
                                             >
                                                 Ver datas e reservar <FontAwesomeIcon icon={faArrowRight} />
                                             </Link>
-                                        </div>
-                                    </article>
+                                        }
+                                    />
                                 ))}
                             </div>
                         </section>
@@ -209,6 +189,8 @@ export default function SocialSpacesPage() {
                         </>
                     }
                 />
+
+                <SocialPathSwitch active="espaco" />
 
                 {body}
             </main>

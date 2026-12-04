@@ -7,7 +7,7 @@
  * oficiais são `total`, `end_time`, `tables_total`/`chairs_total` da resposta).
  */
 
-import type { SocialCatalogItem, SocialFailure, SocialPlace } from "../services/social-api";
+import type { SocialCatalogItem, SocialContract, SocialFailure, SocialPlace } from "../services/social-api";
 
 const CLUB_TIME_ZONE = "America/Sao_Paulo";
 
@@ -90,7 +90,23 @@ export function shiftMonth(month: string, delta: number): string {
     return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}`;
 }
 
-const monthFormatter = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" });
+/** Sem antecedência máxima informada, deixa navegar um ano (os dias vêm indisponíveis mesmo). */
+const DEFAULT_MONTHS_AHEAD = 12;
+
+/**
+ * Último mês navegável: hoje + `maximumAntecedence` dias. É só o limite das
+ * setas — dentro do mês, quem diz o que está fora da janela é a Lara.
+ */
+export function lastNavigableMonth(maximumAntecedence: number): string {
+    const start = currentClubMonth();
+    if (maximumAntecedence <= 0) return shiftMonth(start, DEFAULT_MONTHS_AHEAD);
+    const date = new Date();
+    date.setDate(date.getDate() + maximumAntecedence);
+    const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+    return month < start ? start : month;
+}
+
+const monthFormatter =new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", month: "long", year: "numeric" });
 
 /** "novembro de 2026". */
 export function formatMonth(month: string): string {
@@ -244,7 +260,7 @@ const REASON_FALLBACKS: Record<string, string> = {
     out_of_window: "Escolha outra data no calendário.",
     limit_reached: "Quando uma das suas reservas terminar, você poderá reservar de novo.",
     guests_locked: "Para alterar a lista agora, fale com a secretaria.",
-    contract_closed: "O contrato já foi fechado com a secretaria.",
+    contract_closed: "O contrato desta reserva já foi gerado ou fechado com a secretaria.",
     invalid_stage: "A reserva mudou de situação e os dados foram atualizados.",
     beverage_unavailable: "Atualizamos o catálogo: confira as bebidas e as mesas e cadeiras antes de enviar de novo.",
     already_paid:
@@ -325,6 +341,24 @@ export function stageTone(stage: string): "pending" | "action" | "ok" | "danger"
 
 /** Aviso de `requested` (e do pós-criação): prazo de contato da secretaria. */
 export const CONTACT_NOTICE = "A secretaria do clube vai entrar em contato em até 2 dias úteis para o contrato.";
+
+/**
+ * Aviso da etapa do contrato numa reserva em `requested`, pelo `contract` da
+ * Lara (o `status` cru nunca aparece). Sem documento e sem "ok" (contrato em
+ * papel, ou ainda não gerado), fica o aviso de contato de antes. Não há link
+ * para assinar: ele é pessoal e vai só por e-mail.
+ */
+export function contractNotice(contract: SocialContract): string {
+    if (contract.ok || contract.status === "signed") return "Contrato assinado. Aguardando a aprovação da secretaria.";
+    switch (contract.status) {
+        case "awaiting_signature":
+            return "Seu contrato está pronto para assinatura. Confira o e-mail que enviamos com o link para assinar, ou assine na secretaria do clube.";
+        case "preparing":
+            return "A secretaria está preparando o seu contrato.";
+        default:
+            return CONTACT_NOTICE;
+    }
+}
 
 /** Frase de cada estágio, como a tabela do contrato pede. */
 export function stageSentence(stage: string): string {

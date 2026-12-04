@@ -16,11 +16,14 @@
  * em destaque e "Não é entrada": o QR dele serve para a recepção conferir o
  * responsável, não para entrar.
  *
+ * [v10] Pago pela tela, ela desce até os ingressos: o pedido pago já traz o
+ * `code` e o `qr_code` de cada um (além do e-mail e do PDF).
+ *
  * [sessões] A diária de sessão mostra data e horário ("Sessão · Sáb 21/11 ·
  * 09:00–10:30"): o `label` do dia já vem com o horário da Lara.
  */
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "react-toastify";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -225,6 +228,15 @@ export default function TicketOrderView({ order, kind, onReload, onWithdraw }: T
     const [busy, setBusy] = useState(false);
     const [downloading, setDownloading] = useState(false);
     const flashRef = useRef<HTMLDivElement>(null);
+    const ticketsRef = useRef<HTMLElement>(null);
+    /** Acabou de pagar nesta tela: ao chegar o pedido pago, mostra os QR Codes. */
+    const [justPaid, setJustPaid] = useState(false);
+
+    useEffect(() => {
+        if (!justPaid || order.status !== "paid") return;
+        setJustPaid(false);
+        requestAnimationFrame(() => ticketsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }, [justPaid, order.status]);
 
     const showFlash = (next: TicketFlash) => {
         setFlash(next);
@@ -236,6 +248,7 @@ export default function TicketOrderView({ order, kind, onReload, onWithdraw }: T
             toast.success("Pagamento confirmado! Os ingressos também vão por e-mail.");
             setPaying(false);
             setFlash(null);
+            setJustPaid(true);
         } else if (outcome.type === "refused") {
             setPaying(false);
             showFlash(
@@ -442,7 +455,7 @@ export default function TicketOrderView({ order, kind, onReload, onWithdraw }: T
             )}
 
             {paid && (
-                <section className={ui.section} aria-labelledby="ingressos">
+                <section ref={ticketsRef} className={ui.section} aria-labelledby="ingressos">
                     <div className={ui.sectionHead}>
                         <h2 className={ui.sectionTitle} id="ingressos">
                             Ingressos

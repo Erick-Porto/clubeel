@@ -36,7 +36,7 @@ export default function HoldCountdown({ until, onExpire }: { until: string; onEx
     if (left === 0) {
         return (
             <span className={`${style.countdown} ${style.countdownLate}`} role="status">
-                <FontAwesomeIcon icon={faClock} /> O prazo para guardar os lugares acabou
+                <FontAwesomeIcon icon={faClock} /> O prazo para guardar os ingressos acabou
             </span>
         );
     }
@@ -45,7 +45,7 @@ export default function HoldCountdown({ until, onExpire }: { until: string; onEx
     const seconds = left % 60;
     return (
         <span className={style.countdown} role="timer" aria-live="off">
-            <FontAwesomeIcon icon={faClock} /> Lugares guardados por{" "}
+            <FontAwesomeIcon icon={faClock} /> Seus ingressos estão guardados por{" "}
             <strong>
                 {minutes}:{String(seconds).padStart(2, "0")}
             </strong>

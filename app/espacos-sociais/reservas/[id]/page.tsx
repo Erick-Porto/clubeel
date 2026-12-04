@@ -11,6 +11,11 @@
  * cada ação a reserva é relida; o estado da tela nunca é montado a partir da
  * resposta da ação.
  *
+ * Em `requested`, o aviso abaixo do estágio segue a etapa do contrato
+ * (`contract`): preparando, esperando assinatura (o link vai só por e-mail —
+ * nada aqui linka para `/assinar`) ou assinado. A tela não guarda a reserva:
+ * cada visita relê, porque a etapa muda quando o sócio assina.
+ *
  * Editar a pré-reserva (`can_edit`) troca o corpo da tela pelo formulário da
  * pré-reserva preenchido; ao salvar, a tela volta com a reserva que a Lara
  * devolveu (recalculada).
@@ -62,7 +67,7 @@ import {
     type SocialPlace,
 } from "../../../../services/social-api";
 import {
-    CONTACT_NOTICE,
+    contractNotice,
     formatBRL,
     formatDayLong,
     formatFurnitureCount,
@@ -381,7 +386,7 @@ export default function SocialBookingDetailPage() {
                         {booking.place_group ? ` · ${booking.place_group.name}` : ""}
                     </p>
                     {stageSentence(booking.stage) && <p className={style.limitNote}>{stageSentence(booking.stage)}</p>}
-                    {booking.stage === "requested" && <p className={style.notice}>{CONTACT_NOTICE}</p>}
+                    {booking.stage === "requested" && <p className={style.notice}>{contractNotice(booking.contract)}</p>}
                     {reason && <p className={style.observation}>Motivo: {reason}</p>}
                     {booking.can_edit && !editPlace && (
                         <div className={style.headerActions}>

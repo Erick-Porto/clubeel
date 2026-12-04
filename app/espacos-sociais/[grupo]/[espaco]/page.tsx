@@ -30,6 +30,7 @@ import SocialCalendar from "../../../components/Social/SocialCalendar";
 import SocialBookingForm, { type SocialCatalog } from "../../../components/Social/SocialBookingForm";
 import SocialPlaceFacts from "../../../components/Social/SocialPlaceFacts";
 import SocialFlashBox from "../../../components/Social/SocialFlashBox";
+import SocialLimitsPanel from "../../../components/Social/SocialLimitsPanel";
 import {
     fetchSocialCatalog,
     fetchSocialCalendar,
@@ -48,6 +49,7 @@ import {
     currentClubMonth,
     formatBRL,
     idFromSlug,
+    lastNavigableMonth,
     refusalFlash,
     shiftMonth,
     type SocialFlash,
@@ -55,22 +57,6 @@ import {
 import { placeImageUrl } from "../../../../utils/lighting";
 import { capaSrc } from "../../../../utils/social-fotos";
 import SocialGallery from "../../../components/Social/SocialGallery";
-
-/** Sem antecedência máxima informada, deixa navegar um ano (os dias vêm `out_of_window` mesmo). */
-const DEFAULT_MONTHS_AHEAD = 12;
-
-/**
- * Último mês navegável: hoje + `maximum_antecedence` dias. É só o limite das
- * setas — dentro do mês, quem diz o que está fora da janela é a Lara.
- */
-function lastNavigableMonth(maximumAntecedence: number): string {
-    const start = currentClubMonth();
-    if (maximumAntecedence <= 0) return shiftMonth(start, DEFAULT_MONTHS_AHEAD);
-    const date = new Date();
-    date.setDate(date.getDate() + maximumAntecedence);
-    const month = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    return month < start ? start : month;
-}
 
 export default function SocialPlacePage() {
     const { status } = useSession();
@@ -221,7 +207,6 @@ export default function SocialPlacePage() {
     const hasGallery = !!place && place.photos.length > 0;
     const startMonth = currentClubMonth();
     const lastMonth = lastNavigableMonth(group?.maximum_antecedence ?? 0);
-    const activeLimitReached = limits?.active ? limits.active.remaining <= 0 : false;
 
     let body: React.ReactNode;
     if (loading) {
@@ -249,35 +234,7 @@ export default function SocialPlacePage() {
                         <SocialPlaceFacts place={place} />
                     </div>
 
-                    {limits && (limits.active || limits.window) && (
-                        <div className={style.panel}>
-                            <h2 className={style.panelTitle}>Seus limites neste grupo</h2>
-                            {limits.active && (
-                                <p className={activeLimitReached ? style.limitWarning : style.limitNote}>
-                                    {activeLimitReached ? (
-                                        <>
-                                            Você já tem {limits.active.used} reserva{limits.active.used === 1 ? "" : "s"}{" "}
-                                            ativa{limits.active.used === 1 ? "" : "s"} neste grupo — o limite é{" "}
-                                            {limits.active.limit}. Uma nova pré-reserva provavelmente será recusada.
-                                        </>
-                                    ) : (
-                                        <>
-                                            Você ainda pode ter <strong>{limits.active.remaining}</strong> reserva
-                                            {limits.active.remaining === 1 ? "" : "s"} ativa
-                                            {limits.active.remaining === 1 ? "" : "s"} neste grupo (limite de{" "}
-                                            {limits.active.limit}).
-                                        </>
-                                    )}
-                                </p>
-                            )}
-                            {limits.window && (
-                                <p className={style.limitNote}>
-                                    No máximo <strong>{limits.window.limit}</strong> reserva
-                                    {limits.window.limit === 1 ? "" : "s"} a cada {limits.window.days} dias.
-                                </p>
-                            )}
-                        </div>
-                    )}
+                    <SocialLimitsPanel limits={limits} />
 
                     {rules && (
                         <details className={style.rules}>
