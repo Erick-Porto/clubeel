@@ -36,6 +36,7 @@ import {
     faFilePdf,
     faLocationDot,
     faTicket,
+    faWater,
 } from "@fortawesome/free-solid-svg-icons";
 import ui from "../../../styles/ui.module.css";
 import style from "../../../styles/ticket.module.css";
@@ -50,6 +51,8 @@ import {
     type TicketResult,
 } from "../../../services/ticket-api";
 import {
+    areasReentryText,
+    areasValidText,
     sortSeatTickets,
     buyHref,
     entryTexts,
@@ -163,6 +166,9 @@ export function TicketCard({ ticket, order }: { ticket: OrderTicket; order: Tick
     const over = eventIsOver(order.event);
     // [v4] Passaporte "used" entrou num dia e segue valendo nos outros.
     const stillValid = passportStillValid(ticket, over);
+    // [locais] "Vale para: Clube + Parque Aquático" e a regra do entra e sai (com só o Clube, nada).
+    const areasText = areasValidText(ticket.areas);
+    const reentryText = areasReentryText(ticket.areas);
     return (
         <article className={style.ticket}>
             <div className={style.rowBetween}>
@@ -190,6 +196,17 @@ export function TicketCard({ ticket, order }: { ticket: OrderTicket; order: Tick
                 </div>
             )}
             {ticket.code && <TicketCode code={ticket.code} label="Código do ingresso" />}
+            {areasText && (
+                <span className={style.hint}>
+                    <FontAwesomeIcon icon={faWater} /> <strong>{areasText}</strong>
+                    {reentryText && (
+                        <>
+                            <br />
+                            {reentryText}
+                        </>
+                    )}
+                </span>
+            )}
 
             {entries.length > 0 ? (
                 <ul className={style.entries}>

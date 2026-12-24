@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChair, faFire } from "@fortawesome/free-solid-svg-icons";
+import { faChair, faFire, faWater } from "@fortawesome/free-solid-svg-icons";
 import ui from "../../../styles/ui.module.css";
 import style from "../../../styles/ticket.module.css";
 import { Pill } from "../UI/ui";
 import type { TicketEventDay, TicketLot, TicketType } from "../../../services/ticket-api";
 import {
     SEAT_NOT_ENTRY,
+    areasBadge,
     closedTypeText,
     fewLeft,
     formatBRL,
@@ -62,11 +63,16 @@ function Prices({ lot, kind }: { lot: TicketLot; kind: BuyerKind }) {
  *
  * [sessões] Diária de sessão (ou dia) que já terminou (`session_closed`):
  * "Sessão encerrada", sem preço nem próximo lote.
+ *
+ * [locais] Tipo que também vale para o Parque Aquático: selo "Inclui Parque
+ * Aquático" (com só o Clube, nada). Não muda venda nem preço.
  */
 export default function TicketTypeCard({ type, kind, loginHref, title, days = [] }: TicketTypeCardProps) {
     const closed = closedTypeText(type, days);
     const lot = type.available && !closed ? type.lot : null;
     const seat = isSeatType(type);
+    // [locais] "Inclui Parque Aquático": só informação (lugar marcado não é entrada).
+    const badge = seat ? null : areasBadge(type.areas);
     const soldOut = !lot && !closed && (type.lot?.remaining === 0 || (seat && type.seats_free === 0));
 
     return (
@@ -85,6 +91,11 @@ export default function TicketTypeCard({ type, kind, loginHref, title, days = []
                 )}
             </div>
             {type.description && <p className={style.typeDesc}>{type.description}</p>}
+            {badge && (
+                <Pill kind="info" icon={faWater}>
+                    {badge}
+                </Pill>
+            )}
             {seat && !closed && (
                 <span className={style.hint}>
                     <FontAwesomeIcon icon={faChair} />{" "}

@@ -55,6 +55,7 @@ import {
     type TitlePerson,
 } from "../../../services/ticket-api";
 import {
+    areasBadge,
     COUPON_REASONS,
     capCouponPreview,
     couponRefusalText,
@@ -411,10 +412,16 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
         );
     }
 
+    /** "Pista — R$ 50,00"; [locais] "· Inclui Parque Aquático" quando vale também para o Parque (só informação). */
+    const typeText = (type: TicketType) => {
+        const badge = areasBadge(type.areas);
+        return `${type.name} — ${formatBRL(priceFor(type.lot, "member") ?? 0)}${badge ? ` · ${badge}` : ""}`;
+    };
+
     const typeOptions = (types: TicketType[]) =>
         types.map((type) => (
             <option key={type.id} value={type.id}>
-                {type.name} — {formatBRL(priceFor(type.lot, "member") ?? 0)}
+                {typeText(type)}
             </option>
         ));
 
@@ -602,7 +609,7 @@ export default function MemberCheckout({ event, onEventReload, onGuestMode }: Me
                                                                         </select>
                                                                     ) : (
                                                                         <span className={style.hint}>
-                                                                            {dayTypes[0].name} — {formatBRL(priceFor(dayTypes[0].lot, "member") ?? 0)}
+                                                                            {typeText(dayTypes[0])}
                                                                         </span>
                                                                     )}
                                                                 </Fragment>

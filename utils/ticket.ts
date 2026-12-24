@@ -14,6 +14,7 @@
 import type {
     CouponPreview,
     OrderTicket,
+    TicketArea,
     TicketEvent,
     TicketEventDay,
     TicketFailure,
@@ -258,6 +259,42 @@ export function seatBlockTitle(event: Pick<TicketEvent, "maps">): string {
     if (names.length === 0) return "Lugares marcados";
     if (names.length === 1) return names[0];
     return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
+
+/* ------------------------------------------- [locais] Clube e Parque Aquático */
+
+/** "Clube", "Clube e Parque Aquático", "A, B e C". */
+function joinNames(names: string[]): string {
+    if (names.length <= 1) return names.join("");
+    return `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+}
+
+/**
+ * [locais] Só há o que mostrar com mais de um local: com só o Clube é o
+ * ingresso de sempre. Informativo — nunca usar para venda, preço ou estoque.
+ */
+function multipleAreas(areas: TicketArea[] | undefined): areas is TicketArea[] {
+    return Array.isArray(areas) && areas.length > 1;
+}
+
+/** [locais] Selo do tipo: "Inclui Parque Aquático" (os locais além do Clube). `null` com só o Clube. */
+export function areasBadge(areas: TicketArea[] | undefined): string | null {
+    if (!multipleAreas(areas)) return null;
+    const extras = areas.filter((area) => area.code !== "clube").map((area) => area.name);
+    return extras.length > 0 ? `Inclui ${joinNames(extras)}` : null;
+}
+
+/** [locais] "Vale para: Clube + Parque Aquático". `null` com só o Clube. */
+export function areasValidText(areas: TicketArea[] | undefined): string | null {
+    if (!multipleAreas(areas)) return null;
+    return `Vale para: ${areas.map((area) => area.name).join(" + ")}`;
+}
+
+/** [locais] "No Parque Aquático você pode entrar e sair quantas vezes quiser." `null` com só o Clube. */
+export function areasReentryText(areas: TicketArea[] | undefined): string | null {
+    if (!multipleAreas(areas)) return null;
+    const free = areas.filter((area) => !area.single_entry).map((area) => area.name);
+    return free.length > 0 ? `No ${joinNames(free)} você pode entrar e sair quantas vezes quiser.` : null;
 }
 
 export const SEAT_NOT_ENTRY = "Não é entrada: cada pessoa compra a própria entrada à parte.";

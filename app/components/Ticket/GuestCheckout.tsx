@@ -42,7 +42,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faMinus, faPlus, faRightToBracket, faTrashCan, faUser } from "@fortawesome/free-solid-svg-icons";
+import { faMinus, faPlus, faRightToBracket, faTrashCan, faUser, faWater } from "@fortawesome/free-solid-svg-icons";
 import ui from "../../../styles/ui.module.css";
 import style from "../../../styles/ticket.module.css";
 import { Note } from "../UI/ui";
@@ -62,6 +62,7 @@ import {
 } from "../../../services/ticket-api";
 import {
     COUPON_REASONS,
+    areasBadge,
     capCouponPreview,
     couponRefusalText,
     EVENT_RELOAD_REASONS,
@@ -533,6 +534,8 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
         const why =
             closedTypeText(type, event.days) ??
             (!type.available ? "Indisponível" : isMembersOnly(type.lot) ? "Só para sócios" : null);
+        // [locais] "Inclui Parque Aquático": só informação, não muda venda nem preço.
+        const badge = areasBadge(type.areas);
         return (
             <div key={type.id} className={`${style.stepRow} ${buyable ? "" : style.typeOff}`}>
                 <div className={style.stepInfo}>
@@ -548,6 +551,11 @@ export default function GuestCheckout({ event, onEventReload, onMemberMode }: Gu
                         )}
                     </span>
                     {type.description && <span className={style.hint}>{type.description}</span>}
+                    {badge && (
+                        <span className={style.hint}>
+                            <FontAwesomeIcon icon={faWater} /> {badge}
+                        </span>
+                    )}
                 </div>
                 {(buyable || count > 0) && (
                     <div className={style.stepper} role="group" aria-label={`Quantidade de ${label}`}>

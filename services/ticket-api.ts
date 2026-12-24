@@ -87,6 +87,19 @@ export interface TicketLot {
     remaining: number | null;
 }
 
+/**
+ * [locais] Onde o ingresso entra: `clube` e/ou `parque_aquatico`. A Lara manda
+ * sempre pelo menos o Clube (quem vale para o Parque também entra no Clube).
+ * `single_entry: false` = entra, sai e volta dentro do horário (o Parque); no
+ * Clube, uma entrada por dia. Só informativo: não decide venda, preço nem
+ * disponibilidade.
+ */
+export interface TicketArea {
+    code: string;
+    name: string;
+    single_entry: boolean;
+}
+
 /** `entry` = entrada; `seat` = lugar marcado (mesa, bistrô, camarote) — NÃO é entrada. */
 export type TicketKind = "entry" | "seat" | string;
 
@@ -117,6 +130,8 @@ export interface TicketType {
     /** O lote à venda agora (a Lara já escolheu). */
     lot: TicketLot | null;
     next_lot: TicketLot | null;
+    /** [locais] Onde o tipo entra (o do tipo, senão o do evento). Vazio se a Lara não mandar. */
+    areas: TicketArea[];
 }
 
 export interface TicketEvent {
@@ -284,6 +299,8 @@ export interface OrderTicket {
     qr_code: string | null;
     checked_in_at: string | null;
     entries: { day_id: number | null; checked_in_at: string | null }[];
+    /** [locais] Onde o ingresso entra. Vazio se a Lara não mandar. */
+    areas: TicketArea[];
 }
 
 export interface OrderSeat {
@@ -565,6 +582,17 @@ function toLot(raw: unknown): TicketLot | null {
     };
 }
 
+/** [locais] `areas` do tipo e do ingresso; sem código, o item é descartado. */
+function toAreas(raw: unknown): TicketArea[] {
+    return listOf(raw, "areas")
+        .map((item) => {
+            const area = asObj(item);
+            const code = String(area.code ?? "");
+            return { code, name: String(area.name ?? code), single_entry: area.single_entry !== false };
+        })
+        .filter((area) => area.code !== "");
+}
+
 function toType(raw: unknown): TicketType {
     const obj = asObj(raw);
     return {
@@ -582,6 +610,7 @@ function toType(raw: unknown): TicketType {
         sales_ends_at: toStringOrNull(obj.sales_ends_at),
         lot: toLot(obj.lot),
         next_lot: toLot(obj.next_lot),
+        areas: toAreas(obj.areas),
     };
 }
 
@@ -763,6 +792,7 @@ function toOrderTicket(raw: unknown): OrderTicket {
             const entry = asObj(item);
             return { day_id: toNumberOrNull(entry.day_id), checked_in_at: toStringOrNull(entry.checked_in_at) };
         }),
+        areas: toAreas(obj.areas),
     };
 }
 
