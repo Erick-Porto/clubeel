@@ -65,6 +65,7 @@ Arquivos: `.env` (produção/host) e `.env.development.local` (só `NEXTAUTH_URL
 | `INTERNAL_EREDE_CLIENT_ID`, `INTERNAL_EREDE_SECRET_ID`, `INTERNAL_EREDE_API_URL`, `INTERNAL_EREDE_AUTH_URL` | `utils/erede.ts` | servidor |
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | webhook (obrigatório; sem ele → 503) | servidor |
 | `WHATSAPP_WEBHOOK_SIGNING_SECRET` | webhook (opcional; vazio = camada HMAC desligada) | servidor |
+| `HAL_WEBHOOK_UPSTREAM`, `HAL_WEBHOOK_HOST` | webhook da Meta → HAL (`pages/api/whatsapp/meta.ts`): destino interno do HAL e `Host` enviado a ele. Sem o upstream a rota responde 503. Ver [10](10-webhook-whatsapp.md#webhook-da-meta-whatsapp-cloud-api--hal) | servidor |
 | `NEXT_PUBLIC_BASE_PATH` | `next.config.ts` (`basePath`) e `utils/base-path.ts`. Vazio = produção na raiz; `/homolog` = homologação. **Fixado no build.** | cliente + servidor |
 | `NEXT_PUBLIC_MODULOS_EXTRAS` | `utils/modulos.ts` — `1` mostra os módulos não liberados fora da homologação (ex.: `npm run dev`). Não usar em produção. **Fixado no build.** | cliente |
 | `NEXT_PUBLIC_APP_URL` | `utils/callback-url.ts` (validar origem do callback) | cliente |

@@ -20,7 +20,7 @@ Front-end web do **Clube dos Funcionários da CSN (CFCSN)**, Volta Redonda/RJ �
 | **Assinatura remota de documentos** (termos, contratos, fichas assinados pelo link enviado pelo atendimento) | Quem recebeu o link (cookie próprio, sem relação com sócio; fora dos buscadores) | `/assinar/**` | [15](15-assinatura-remota.md) |
 | **Termo de Menores** (autorização para menor entrar num evento: link fixo do evento para o pai ou a mãe, com login de sócio ou sem; e a entrada do evento, aparelho da equipe pareado por QR) | Link do evento: qualquer visitante (caminho "Sou sócio": sócio) · Entrada: aparelho pareado (cookie próprio) | `/termo-menores/{codigo}[/socio\|/formulario]`, `/termo-menores/entrada[/parear]` | [18](18-termo-menores.md) |
 
-Além disso: um **webhook de WhatsApp** (Poli Digital → Lara) — [10](10-webhook-whatsapp.md).
+Além disso: dois **webhooks de WhatsApp** — Poli Digital → Lara e Meta (WhatsApp Cloud API) → **HAL** (plataforma interna de atendimento; repasse transparente) — [10](10-webhook-whatsapp.md).
 
 **Não há banco de dados nem regra de negócio pesada aqui.** Toda a verdade (agendamentos, preços, horários, luz, vídeos, ordens) mora na **API interna "Lara"** (Laravel, não publicada na internet; só alcançável de dentro da DMZ onde o Next roda). Pagamentos são feitos na **eRede** (adquirente, OAuth `client_credentials`).
 
@@ -39,6 +39,7 @@ Next.js (servidor, DMZ) ──────────────────�
    ├─ pages/api/erede/payment_methods  cria transação na eRede          │
    ├─ pages/api/success.ts             verifica na eRede + confirma Lara│
    ├─ pages/api/whatsapp/webhook.ts    Poli Digital → Lara              │
+   ├─ pages/api/whatsapp/meta.ts       Meta → HAL (repasse cru)         │
    ├─ app/api/replay/media/[...path]   stream de vídeo (Range) da Lara  │
    ├─ app/espacos-sociais/fotos/[...path] fotos da galeria (só images/*)│
    ├─ pages/api/ingressos/*            pedido do não sócio (token→cookie)│
@@ -85,7 +86,7 @@ Regras de ouro dessa arquitetura:
 7. [07-replay.md](07-replay.md) — galeria pública, meus vídeos, rota de mídia com Range.
 8. [08-luz-da-quadra.md](08-luz-da-quadra.md) — disponibilidade, acender/prolongar/devolver, polling.
 9. [09-aprovacao-compras.md](09-aprovacao-compras.md) — área isolada da diretoria (Server Components/Actions, cookie httpOnly).
-10. [10-webhook-whatsapp.md](10-webhook-whatsapp.md) — webhook Poli Digital.
+10. [10-webhook-whatsapp.md](10-webhook-whatsapp.md) — webhook Poli Digital → Lara e webhook da Meta → HAL.
 11. [11-ui-compartilhada.md](11-ui-compartilhada.md) — header, footer, loading, tutorial, carrossel, estilos, componentes órfãos.
 12. [12-pontos-de-atencao.md](12-pontos-de-atencao.md) — bugs conhecidos, dívidas técnicas, documentos desatualizados, armadilhas.
 13. [13-espacos-sociais.md](13-espacos-sociais.md) — churrasqueiras/salões: vitrine, calendário, pré-reserva, minhas reservas, pagamento por reserva.
