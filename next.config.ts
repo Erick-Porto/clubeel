@@ -33,6 +33,12 @@ const HEADERS_PEDIDO_INGRESSO = [
   { key: "Referrer-Policy", value: "no-referrer" },
 ];
 
+// Termo de Menores (/termo-menores/{codigo} e /termo-menores/entrada): telas e
+// respostas com nome, CPF, foto e documentos de menores e dos pais. Mesmo
+// tratamento da /assinar: fora de buscadores e de qualquer cache, sem Referer e
+// sem moldura. As rotas repetem os headers (app/termo-menores/servidor.ts).
+const HEADERS_TERMO_MENORES = HEADERS_ASSINATURA;
+
 const nextConfig: NextConfig = {
   reactStrictMode: false,
   ...(basePath ? { basePath } : {}),
@@ -41,6 +47,8 @@ const nextConfig: NextConfig = {
       { source: "/assinar", headers: HEADERS_ASSINATURA },
       { source: "/assinar/:path*", headers: HEADERS_ASSINATURA },
       { source: "/ingressos/pedido/:path*", headers: HEADERS_PEDIDO_INGRESSO },
+      { source: "/termo-menores", headers: HEADERS_TERMO_MENORES },
+      { source: "/termo-menores/:path*", headers: HEADERS_TERMO_MENORES },
     ];
   },
   images: {

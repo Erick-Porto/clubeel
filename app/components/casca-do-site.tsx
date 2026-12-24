@@ -24,10 +24,21 @@ export function areaDeAssinatura(pathname: string | null): boolean {
   return pathname === '/assinar' || (pathname ?? '').startsWith('/assinar/');
 }
 
+/**
+ * Entrada do evento do Termo de Menores (/termo-menores/entrada): aparelho da
+ * equipe, pareado por QR, sem relação com login de sócio. Mesmo corte da
+ * /assinar — um sócio logado no mesmo aparelho não pode ter o carrinho buscado
+ * nem ser deslogado no meio da fila. (O link fixo do evento,
+ * /termo-menores/<codigo>, usa a casca normal: o caminho "Sou sócio" precisa do login.)
+ */
+export function areaDaEntrada(pathname: string | null): boolean {
+  return pathname === '/termo-menores/entrada' || (pathname ?? '').startsWith('/termo-menores/entrada/');
+}
+
 export default function CascaDoSite({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
 
-  if (areaDeAssinatura(pathname)) return <>{children}</>;
+  if (areaDeAssinatura(pathname) || areaDaEntrada(pathname)) return <>{children}</>;
 
   return (
     <NextAuthProvider>

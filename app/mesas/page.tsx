@@ -46,7 +46,7 @@ import {
     type SeatLookupType,
     type TicketFailure,
 } from "../../services/ticket-api";
-import { formatTime } from "../../utils/ticket";
+import { compareSeatLabels, formatTime } from "../../utils/ticket";
 
 const THROTTLED_TEXT = "Muitas consultas seguidas. Espere um minuto.";
 
@@ -210,7 +210,7 @@ export default function SeatLookupPage() {
 
     const labels =
         failure?.reason === "seat_not_found" && Array.isArray(failure.context.labels)
-            ? failure.context.labels.map(String).filter(Boolean).slice(0, 60)
+            ? failure.context.labels.map(String).filter(Boolean).sort(compareSeatLabels).slice(0, 60)
             : [];
 
     let body: React.ReactNode;

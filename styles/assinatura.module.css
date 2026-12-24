@@ -758,3 +758,16 @@
     transition: none;
   }
 }
+
+/* Termo de Menores — aparelho da entrada: volta da equipe ao cartão do termo,
+   acima do fluxo de assinatura do acompanhante. */
+.voltarEntrada {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-bottom: 12px;
+  font-weight: 700;
+  color: var(--grena-ink);
+  text-decoration: none;
+}

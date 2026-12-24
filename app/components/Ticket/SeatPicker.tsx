@@ -52,6 +52,7 @@ import {
 } from "../../../services/ticket-api";
 import {
     SEAT_NOT_ENTRY,
+    compareSeatLabels,
     captiveReleaseText,
     closedTypeText,
     formatBRL,
@@ -118,7 +119,9 @@ export function useSeatCart() {
         setSeats((current) =>
             current.some((item) => item.seatId === pick.seatId)
                 ? current.filter((item) => item.seatId !== pick.seatId)
-                : [...current, pick]
+                : // Carrinho em ordem natural do rótulo (M1, M2, M10): a lista, o resumo
+                  // e o corpo do pedido (e o `context.index`) seguem esta ordem.
+                  [...current, pick].sort((a, b) => compareSeatLabels(a.label, b.label) || a.seatId - b.seatId)
         );
     }, []);
 

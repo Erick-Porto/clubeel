@@ -10,11 +10,12 @@
  */
 
 import { cookies } from 'next/headers';
+import Link from 'next/link';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faLink } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faLink } from '@fortawesome/free-solid-svg-icons';
 import styles from '../../../styles/assinatura.module.css';
 import FluxoAssinatura from './componentes/fluxo-assinatura';
-import { COOKIE_LINK, COOKIE_SESSAO, FORMATO_TOKEN } from './servidor';
+import { COOKIE_AVISO, COOKIE_LINK, COOKIE_SESSAO, FORMATO_TOKEN, lerAviso } from './servidor';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,6 +23,9 @@ export default async function AssinarPage() {
   const cookieStore = await cookies();
   const temLink = FORMATO_TOKEN.test(cookieStore.get(COOKIE_LINK)?.value ?? '');
   const temSessao = Boolean(cookieStore.get(COOKIE_SESSAO)?.value);
+  // Termo de Menores: muda só o texto da tela final e, no aparelho da entrada,
+  // dá à equipe o caminho de volta ao cartão (ver servidor.ts → COOKIE_AVISO).
+  const aviso = lerAviso(cookieStore.get(COOKIE_AVISO)?.value);
 
   if (!temLink) {
     return (
@@ -37,5 +41,16 @@ export default async function AssinarPage() {
     );
   }
 
-  return <FluxoAssinatura temSessao={temSessao} />;
+  if (aviso === 'entrada') {
+    return (
+      <>
+        <Link href="/termo-menores/entrada" className={styles.voltarEntrada} data-testid="voltar-cartao">
+          <FontAwesomeIcon icon={faArrowLeft} /> Voltar ao cartão do termo
+        </Link>
+        <FluxoAssinatura temSessao={temSessao} aviso={aviso} />
+      </>
+    );
+  }
+
+  return <FluxoAssinatura temSessao={temSessao} aviso={aviso} />;
 }

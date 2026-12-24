@@ -30,7 +30,7 @@ import styles from '../../../../styles/assinatura.module.css';
 import { Note } from '../../../components/UI/ui';
 import { api } from '../cliente';
 import { minutosSegundos } from '../formato';
-import type { Desenho, LinkInfo, ListaAnexos, Recusa, ResultadoAssinatura, Sessao } from '../tipos';
+import type { AvisoDaAssinatura, Desenho, LinkInfo, ListaAnexos, Recusa, ResultadoAssinatura, Sessao } from '../tipos';
 import EtapaAceite, { type Aceite } from './etapa-aceite';
 import EtapaAnexos from './etapa-anexos';
 import EtapaCpf from './etapa-cpf';
@@ -122,7 +122,14 @@ async function verificarCamera(): Promise<boolean> {
 const ACEITE_VAZIO: Aceite = { accepted: false, photo_consent: false, wants_copy: false };
 const LEITURA_VAZIA: Leitura = { segundos: 0, fim: false };
 
-export default function FluxoAssinatura({ temSessao }: { temSessao: boolean }) {
+export default function FluxoAssinatura({
+  temSessao,
+  aviso = null,
+}: {
+  temSessao: boolean;
+  /** Termo de Menores: só muda o texto da tela de sucesso. */
+  aviso?: AvisoDaAssinatura | null;
+}) {
   const [etapa, setEtapa] = useState<Etapa>('carregando');
   const [link, setLink] = useState<LinkInfo | null>(null);
   const [sessao, setSessao] = useState<Sessao | null>(null);
@@ -516,7 +523,7 @@ export default function FluxoAssinatura({ temSessao }: { temSessao: boolean }) {
   }
 
   if (etapa === 'final' && recusaFinal) return <TelaRecusaFinal recusa={recusaFinal} />;
-  if (etapa === 'sucesso') return <TelaSucesso resultado={resultado} pediuVia={pediuVia} />;
+  if (etapa === 'sucesso') return <TelaSucesso resultado={resultado} pediuVia={pediuVia} aviso={aviso} />;
   if (etapa === 'recusado') return <TelaRecusado mensagem={mensagemRecusa} />;
 
   if (etapa === 'entrada' && link) {

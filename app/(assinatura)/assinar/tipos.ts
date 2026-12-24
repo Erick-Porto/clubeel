@@ -140,3 +140,9 @@ export interface Desenho {
   png: string;
   tracos: Traco[];
 }
+
+/**
+ * De onde veio quem assina, quando não foi pelo link do e-mail (cookie
+ * `assinatura_aviso`, gravado pelo Termo de Menores). Só muda texto da tela.
+ */
+export type AvisoDaAssinatura = 'termo' | 'termo_acompanhante' | 'entrada';

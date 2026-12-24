@@ -20,7 +20,7 @@
 |---|---|---|
 | [services/assinatura-api.ts](../../services/assinatura-api.ts) | server-only | `chamarLara`: URL `INTERNAL_LARA_API_URL/api/assinatura/remota/*`, `Bearer LARA_SIGNATURE_API_TOKEN`, `X-Signer-Ip`, `X-Signer-User-Agent`, `X-Signature-Session`; multipart em stream (`duplex: 'half'`). Falha de rede → `FalhaDeRede`; variável ausente → `ConfiguracaoAusenteError`. Log só método/caminho |
 | [app/(assinatura)/assinar/servidor.ts](../../app/(assinatura)/assinar/servidor.ts) | servidor | Cookies (`assinatura_link`, 3 dias; `assinatura_sessao`, sem validade), `ipDeQuemAssina`, `HEADERS_DA_AREA`, `normalizarRecusa`, `repassar` (repasse JSON + limpeza de cookies), `escolher` (só os campos do contrato seguem) |
-| `app/(assinatura)/assinar/[token]/route.ts` | Route Handler GET | Entrada pelo link: grava o cookie, apaga a sessão local do link anterior, `303` para `/assinar` (Location relativo) |
+| `app/(assinatura)/assinar/[token]/route.ts` | Route Handler GET | Entrada pelo link: grava o cookie, apaga a sessão local do link anterior e o aviso do Termo de Menores, `303` para `/assinar` (Location relativo) |
 | `app/(assinatura)/assinar/api/*/route.ts` | Route Handlers | `link`, `abrir`, `sessao`, `identidade`, `respostas`, `anexos` (GET/POST), `anexos/[id]` (DELETE), `pdf`, `visualizado`, `assinar`, `recusar`, `encerrar` |
 | `app/(assinatura)/assinar/layout.tsx` | server | Casca própria (logo claro/escuro + "Assinatura de documentos"), metadata `noindex` e `referrer: no-referrer` |
 | `app/(assinatura)/assinar/page.tsx` | server | Sem cookie do link: "abra o link que você recebeu". Com cookie: `<FluxoAssinatura temSessao>` |
@@ -46,6 +46,15 @@ Fora da pasta: [app/robots.ts](../../app/robots.ts) (`Disallow: /assinar` e `/ho
 5. Os cookies são apagados **na própria resposta**: sucesso do `assinar` e do `recusar` (os dois), recusas que encerram o link (`invalid_link`, `link_expired`, `link_superseded`, `link_revoked`, `link_used`, `link_locked`, `document_unavailable` — os dois), `session_ended` e `encerrar` (só a sessão).
 
 As rotas de servidor ficam **sob `/assinar/api`** porque o navegador só manda cookie com `path=/assinar` para URLs sob `/assinar`.
+
+## Vindo do Termo de Menores
+
+O [Termo de Menores](18-termo-menores.md) leva a pessoa direto para cá sem passar o token pelo navegador: a rota do termo grava o próprio `assinatura_link` (mesmo cookie que `/assinar/{token}` gravaria), apaga `assinatura_sessao` e grava **`assinatura_aviso`** (httpOnly, `path=/assinar`, 3 dias), que só muda texto:
+
+- `termo` / `termo_acompanhante` (pai ou mãe, pelo link do evento): a tela de sucesso acrescenta "Pronto. O comprovante com o QR Code para a entrada chega no seu e-mail." e, com acompanhante, "O acompanhante assina na entrada do evento, com um documento com foto.";
+- `entrada` (acompanhante, no aparelho da equipe): `page.tsx` põe "Voltar ao cartão do termo" acima do fluxo, e a tela de sucesso troca "Você já pode fechar esta página" pelo mesmo botão (para `/termo-menores/entrada`).
+
+Abrir um link do e-mail (`/assinar/{token}`) e `apagarTudo` apagam o aviso. Nada muda no contrato com a Lara. A etapa de anexos já oferecia "Tirar foto" (`capture="environment"`) em tela de toque: é o que o termo declarado e o acompanhante usam para o documento.
 
 ## Prévia de link e navegador de aplicativo
 

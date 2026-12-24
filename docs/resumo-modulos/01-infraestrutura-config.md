@@ -36,7 +36,7 @@ Scripts (`package.json`): `dev` (`next dev --turbo`), `build`, `start`, `lint` (
 
 `matcher` atual (rotas que **exigem sessão de sócio**):
 ```
-/profile  /checkout  /cart  /places/:path*  /place/:path*  /meus-videos  /luz  /espacos-sociais  /espacos-sociais/:path*  /torneios/inscricoes  /torneios/times/:path*  /ingressos/meus/:path+
+/profile  /checkout  /cart  /places/:path*  /place/:path*  /meus-videos  /luz  /espacos-sociais  /espacos-sociais/:path*  /torneios/inscricoes  /torneios/times/:path*  /ingressos/meus/:path+  /termo-menores/:codigo/socio
 ```
 Ficam **fora de propósito**:
 - `/replay` e `/replay/*` — galeria pública por decisão de negócio.
@@ -46,6 +46,7 @@ Ficam **fora de propósito**:
 - `/torneios`, `/torneios/<id>`, `/torneios/<id>/chaveamento/*` — abertos a visitante; `/torneios/equipe` e `/torneios/<id>/equipe` usam o código de lançamento, não o login de sócio (ver [16](16-torneios.md)).
 - `/assinar/**` — assinatura remota, cookies próprios do link da assinatura, sem relação com sócio; ver [15](15-assinatura-remota.md). **Não** colocar no matcher: o `withAuth` leria a sessão de sócio.
 - `/ingressos`, `/ingressos/<id>`, `/ingressos/<id>/comprar` — o não sócio compra sem login; `/ingressos/pedido/<id>` e `/ingressos/perdi-o-link` — abertos pelo link do e-mail (token do pedido em cookie httpOnly); `/ingressos/meus` — sem login é o "Meus ingressos" do não sócio (CPF + e-mail + código); `/mesas` — "De quem é esta mesa?", aberta pelo QR colado nas mesas; ver [17](17-ingressos.md). Por isso o pedido do sócio entra como `:path+` (`:path*` casaria também com `/ingressos/meus`).
+- `/termo-menores/<codigo>` e `/termo-menores/<codigo>/formulario` — link fixo do evento e caminho sem login; `/termo-menores/entrada/**` — aparelho da equipe (cookie próprio, sem provedores de sócio); ver [18](18-termo-menores.md). Só o caminho "Sou sócio" (`/termo-menores/<codigo>/socio`) está no matcher.
 - `/api/**` — cada rota faz sua própria checagem.
 
 > `/cart` está no matcher mas **não existe página** `/cart` (o carrinho vive em `/profile?tab=schedules` e `/checkout`).
@@ -59,6 +60,7 @@ Arquivos: `.env` (produção/host) e `.env.development.local` (só `NEXTAUTH_URL
 | `INTERNAL_LARA_API_URL` | `api-consume` (server), proxy, `utils/lara`, `aprovacao-api`, rota de mídia do replay | servidor |
 | `INTERNAL_LARA_API_TOKEN` | Bearer da aplicação para a Lara (proxy, `api-consume` server, `utils/lara`, `utils/ticket-guest`, `pages/api/ingressos/*`). Desde 17/11/2026 é **um token por instalação** (`lara_` + 48 caracteres), gerado pela TI em Administração › Integrações com escopo `site` e validade: produção e homologação têm tokens **diferentes**, não copie um no outro. Recusa do token → ver [03](03-proxy-backend-seguranca.md#recusa-do-token-da-aplicação) | servidor |
 | `LARA_SIGNATURE_API_TOKEN` | Bearer da assinatura remota (`services/assinatura-api.ts`); desde 18/11/2026 é um token por instalação (`lara_` + 48 caracteres) gerado pela TI em Administração › Integrações com escopo `assinatura-remota` — produção e homologação diferentes. **Outro** token: o `site` recebe 403 na assinatura e este recebe 403 no resto | servidor |
+| `LARA_MINOR_TERMS_API_TOKEN` | Bearer do Termo de Menores (`services/termo-menores-api.ts`): token por instalação gerado pela TI em Administração › Integrações com escopo `termo-menores`. **Outro** token: nem o `site` nem o `assinatura-remota` servem aqui. Ver [18](18-termo-menores.md#infraestrutura-ti) | servidor |
 | `NEXTAUTH_URL`, `NEXTAUTH_SECRET` | NextAuth | servidor |
 | `INTERNAL_EREDE_CLIENT_ID`, `INTERNAL_EREDE_SECRET_ID`, `INTERNAL_EREDE_API_URL`, `INTERNAL_EREDE_AUTH_URL` | `utils/erede.ts` | servidor |
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | webhook (obrigatório; sem ele → 503) | servidor |

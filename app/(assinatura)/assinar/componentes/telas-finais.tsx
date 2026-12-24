@@ -9,8 +9,10 @@
  * tela, por `reason` (tabela do contrato).
  */
 
+import Link from 'next/link';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
+  faArrowLeft,
   faBan,
   faCircleCheck,
   faClock,
@@ -21,7 +23,7 @@ import {
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import styles from '../../../../styles/assinatura.module.css';
 import { dataHora } from '../formato';
-import type { Recusa, ResultadoAssinatura } from '../tipos';
+import type { AvisoDaAssinatura, Recusa, ResultadoAssinatura } from '../tipos';
 
 type Tom = 'ok' | 'aviso' | 'perigo' | 'neutro';
 
@@ -105,10 +107,13 @@ export function TelaRecusaFinal({ recusa }: { recusa: Recusa }) {
 export function TelaSucesso({
   resultado,
   pediuVia,
+  aviso = null,
 }: {
   /** `null` quando a confirmação veio pelo `link_used` (resposta perdida na rede). */
   resultado: ResultadoAssinatura | null;
   pediuVia: boolean;
+  /** Termo de Menores (cookie `assinatura_aviso`): textos e volta ao cartão da entrada. */
+  aviso?: AvisoDaAssinatura | null;
 }) {
   return (
     <Casca icone={faCircleCheck} tom="ok">
@@ -125,7 +130,19 @@ export function TelaSucesso({
         </>
       )}
       {pediuVia && <p>A via assinada chega por e-mail quando o documento for finalizado.</p>}
-      <p className={styles.lead}>Você já pode fechar esta página.</p>
+      {(aviso === 'termo' || aviso === 'termo_acompanhante') && (
+        <p data-testid="aviso-termo">Pronto. O comprovante com o QR Code para a entrada chega no seu e-mail.</p>
+      )}
+      {aviso === 'termo_acompanhante' && (
+        <p data-testid="aviso-acompanhante">O acompanhante assina na entrada do evento, com um documento com foto.</p>
+      )}
+      {aviso === 'entrada' ? (
+        <Link href="/termo-menores/entrada" className={`${styles.botao} ${styles.botaoPrincipal}`}>
+          <FontAwesomeIcon icon={faArrowLeft} /> Voltar ao cartão do termo
+        </Link>
+      ) : (
+        <p className={styles.lead}>Você já pode fechar esta página.</p>
+      )}
     </Casca>
   );
 }

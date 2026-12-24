@@ -20,6 +20,7 @@ import {
   type QuemAssina,
 } from '../../../services/assinatura-api';
 import { comBase } from '../../../utils/base-path';
+import type { AvisoDaAssinatura } from './tipos';
 
 /* -------------------------------------------------------------------------- */
 /* Cookies                                                                    */
@@ -74,6 +75,37 @@ export function apagarSessao(res: NextResponse): void {
 export function apagarTudo(res: NextResponse): void {
   res.cookies.set(COOKIE_LINK, '', { ...opcoesCookie(), maxAge: 0 });
   apagarSessao(res);
+  apagarAviso(res);
+}
+
+/**
+ * De onde veio quem vai assinar, quando não foi pelo link do e-mail: o Termo de
+ * Menores (app/termo-menores) grava o cookie do link direto, sem o token passar
+ * pelo navegador, e marca aqui o texto da tela final:
+ *
+ *  - `termo`: o pai ou a mãe, pelo link fixo do evento ("o comprovante chega
+ *    no seu e-mail");
+ *  - `termo_acompanhante`: idem, com acompanhante ("ele assina na entrada");
+ *  - `entrada`: o acompanhante, no aparelho da equipe na porta (botão "Voltar
+ *    ao cartão").
+ *
+ * Não muda nada no contrato com a Lara: é só apresentação. Abrir outro link
+ * (/assinar/{token}) apaga a marca.
+ */
+export const COOKIE_AVISO = 'assinatura_aviso';
+export const AVISOS: readonly AvisoDaAssinatura[] = ['termo', 'termo_acompanhante', 'entrada'];
+export type { AvisoDaAssinatura };
+
+export function gravarAviso(res: NextResponse, aviso: AvisoDaAssinatura): void {
+  res.cookies.set(COOKIE_AVISO, aviso, { ...opcoesCookie(), maxAge: TRES_DIAS_S });
+}
+
+export function apagarAviso(res: NextResponse): void {
+  res.cookies.set(COOKIE_AVISO, '', { ...opcoesCookie(), maxAge: 0 });
+}
+
+export function lerAviso(valor: string | undefined): AvisoDaAssinatura | null {
+  return (AVISOS as readonly string[]).includes(valor ?? '') ? (valor as AvisoDaAssinatura) : null;
 }
 
 export function lerLink(request: NextRequest): string | null {

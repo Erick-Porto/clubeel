@@ -19,6 +19,7 @@
 
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { aoAssinar, registroTermo, reiniciarTermo, rotaTermo } from './lara-falsa-termo.mjs';
 
 const PORTA = Number(process.env.LARA_FALSA_PORTA ?? 4010);
 const TOKEN_API = 'token-teste';
@@ -215,10 +216,26 @@ const servidor = http.createServer(async (req, res) => {
 
   if (url.pathname === '/__saude') return responder(res, 200, { ok: true });
   if (url.pathname === '/__cenario' && req.method === 'POST') {
-    reiniciar(JSON.parse(corpoBruto.toString() || '{}'));
+    const opcoes = JSON.parse(corpoBruto.toString() || '{}');
+    reiniciar(opcoes);
+    // Termo de Menores (lara-falsa-termo.mjs): reinicia junto, com `termo: {...}`.
+    reiniciarTermo(opcoes.termo ?? {});
     return responder(res, 200, { ok: true });
   }
   if (url.pathname === '/__registro') return responder(res, 200, estado.registro);
+  if (url.pathname === '/__registro-termo') return responder(res, 200, registroTermo());
+
+  // Termo de Menores: /api/termo-menores/*.
+  if (url.pathname.startsWith('/api/termo-menores/')) {
+    let jsonTermo = {};
+    if ((req.headers['content-type'] ?? '').startsWith('application/json') && corpoBruto.length) {
+      jsonTermo = JSON.parse(corpoBruto.toString());
+    }
+    if (rotaTermo(req, res, url, jsonTermo, { pdf: pdfMinimo, tokenLink: TOKEN_LINK })) return;
+  }
+  // Site do sócio (caminho "Sou sócio" do Termo de Menores): o TokenValidator
+  // confere o login no /verify-token; sem isto ele deslogaria o sócio do teste.
+  if (url.pathname === '/api/verify-token') return responder(res, 200, { ok: true });
   if (url.pathname === '/__derrubar-sessao') {
     estado.sessao = null;
     return responder(res, 200, { ok: true });
@@ -379,6 +396,8 @@ const servidor = http.createServer(async (req, res) => {
       req.socket.destroy();
       return;
     }
+    // Assinatura do acompanhante colhida na entrada: o termo passa a autorizado.
+    aoAssinar();
     return responder(res, 200, {
       ok: true,
       message: 'Assinatura registrada. Obrigado!',

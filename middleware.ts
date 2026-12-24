@@ -54,5 +54,10 @@ export const config = {
     // abre é o token do pedido (cookie httpOnly). `:path+` (e não `:path*`)
     // para não casar com o próprio /ingressos/meus.
     "/ingressos/meus/:path+",
+    // Termo de Menores: só o caminho "Sou sócio" do link fixo do evento exige
+    // login (/termo-menores/<codigo>/socio). A página do link, o formulário sem
+    // login e a entrada do evento (aparelho da equipe, pareado por QR) ficam
+    // FORA. Sem sessão, o login volta para cá pelo callbackUrl.
+    "/termo-menores/:codigo/socio",
   ]
 }

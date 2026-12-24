@@ -226,6 +226,27 @@ export function placesText(places: number): string {
     return `${places} lugar${places === 1 ? "" : "es"}`;
 }
 
+/**
+ * Rótulos de mesa em ordem natural, sem diferença de maiúscula: M1, M2, M10
+ * (e não M1, M10, M2). Toda lista de mesas fora do desenho do mapa usa esta
+ * ordem; o mapa segue `x`/`y`.
+ */
+export function compareSeatLabels(a: string, b: string): number {
+    return a.localeCompare(b, "pt-BR", { numeric: true, sensitivity: "base" });
+}
+
+/**
+ * Os ingressos do pedido para mostrar: as entradas na ordem em que vieram e os
+ * lugares marcados, nas mesmas posições, em ordem natural do rótulo.
+ */
+export function sortSeatTickets<T extends { kind: string; seat: { label: string } | null }>(tickets: T[]): T[] {
+    const seats = tickets
+        .filter((ticket) => ticket.kind === "seat" && ticket.seat)
+        .sort((a, b) => compareSeatLabels(a.seat?.label ?? "", b.seat?.label ?? ""));
+    let next = 0;
+    return tickets.map((ticket) => (ticket.kind === "seat" && ticket.seat ? seats[next++] : ticket));
+}
+
 /** "Mesa Vip V2" — o nome do tipo e o rótulo do lugar no mapa. */
 export function seatName(typeName: string, label: string): string {
     return [typeName, label].filter(Boolean).join(" ");

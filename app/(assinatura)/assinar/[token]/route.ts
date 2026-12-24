@@ -19,7 +19,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { comBase } from '../../../../utils/base-path';
-import { aplicarHeaders, apagarSessao, FORMATO_TOKEN, gravarLink } from '../servidor';
+import { aplicarHeaders, apagarAviso, apagarSessao, FORMATO_TOKEN, gravarLink } from '../servidor';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,6 +35,8 @@ export async function GET(
   if (FORMATO_TOKEN.test(token ?? '')) {
     gravarLink(res, token);
     apagarSessao(res);
+    // Link do e-mail: a tela final volta a ser a padrão (sem o aviso do Termo de Menores).
+    apagarAviso(res);
   }
   return res;
 }

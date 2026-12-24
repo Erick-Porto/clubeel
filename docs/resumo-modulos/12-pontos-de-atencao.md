@@ -87,6 +87,14 @@ Se a Lara mudar o formato de datas, revise todos esses pontos juntos.
 - **Homologação usa a Lara e a eRede de produção**: tudo que se testa lá é real (cobrança, reserva, luz, aprovação no Questor).
 - `deploy.sh` faz `git reset --hard` + `git clean -df` no host: qualquer arquivo não versionado fora do `.gitignore` some (o `.env` está protegido pelo ignore).
 
+## Termo de Menores — cuidados
+
+- **Busca da entrada vai no corpo (POST)**, não na URL, embora a Lara receba `GET ?q=`: o texto pode ser nome ou CPF, e URL vai para o log do nginx e o histórico. Não "simplificar" para GET.
+- **`sign_token` não chega ao navegador**: o servidor grava o cookie da `/assinar` e a tela só abre `/assinar`. Não trocar por um redirect para `/assinar/{token}` feito no cliente.
+- **`entrada` e `api` não podem ser códigos de evento** (segmentos fixos vencem `[codigo]`).
+- **409 do declarado é ambíguo** (código vencido × menor já autorizado): a tela mostra o `error` da Lara e oferece pedir outro código; não tente adivinhar pelo texto.
+- **Leitor de QR**: jsQR como reserva do `BarcodeDetector` (o Safari não tem). Testar em aparelho real antes do primeiro evento.
+
 ## Documentos desatualizados no repositório
 
 - `README.md`: cita **Mercado Pago** (substituído pela eRede), 7 rotas, mapa interativo e polling de 30 s na grade (o polling de 30 s é na lista de quadras; a página da quadra recarrega a cada 150 s).

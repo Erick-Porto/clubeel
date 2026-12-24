@@ -50,6 +50,7 @@ import {
     type TicketResult,
 } from "../../../services/ticket-api";
 import {
+    sortSeatTickets,
     buyHref,
     entryTexts,
     eventIsOver,
@@ -366,7 +367,7 @@ export default function TicketOrderView({ order, kind, onReload, onWithdraw }: T
                     Resumo
                 </h2>
                 <ul className={style.summary}>
-                    {order.tickets.map((ticket) => {
+                    {sortSeatTickets(order.tickets).map((ticket) => {
                         const validity = validityText(ticket);
                         const seat = ticket.kind === "seat" ? ticket.seat : null;
                         return (
@@ -465,7 +466,7 @@ export default function TicketOrderView({ order, kind, onReload, onWithdraw }: T
                         </button>
                     </div>
                     <div className={style.ticketGrid}>
-                        {order.tickets.map((ticket) => (
+                        {sortSeatTickets(order.tickets).map((ticket) => (
                             <TicketCard key={ticket.id} ticket={ticket} order={order} />
                         ))}
                     </div>
