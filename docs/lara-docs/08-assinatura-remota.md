@@ -2,7 +2,7 @@ A assinatura remota permite que uma pessoa assine um documento do clube (termo, 
 
 ## Como a pessoa chega
 
-1. O atendimento gera o link no Lara e envia. O link tem o formato `https://espacos.clubedosfuncionarios.com.br/assinar/<código de 64 caracteres>`.
+1. O atendimento gera o link no Lara e envia. O link tem o formato `https://cfcsn.com.br/assinar/<código de 64 caracteres>`.
 2. Ao abrir, o site guarda o código num cookie seguro (só vale em `/assinar`, por 3 dias) e tira o código do endereço.
 3. A pessoa toca em **Começar**. Só aí o Lara registra a abertura e cria a sessão.
 

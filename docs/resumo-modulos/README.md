@@ -5,7 +5,7 @@
 
 ## 1. O que é
 
-Front-end web do **Clube dos Funcionários da CSN (CFCSN)**, Volta Redonda/RJ — produção em `espacos.clubedosfuncionarios.com.br`.
+Front-end web do **Clube dos Funcionários da CSN (CFCSN)**, Volta Redonda/RJ — produção em `cfcsn.com.br`.
 É uma aplicação **Next.js 16 (React 19, TypeScript)** que serve nove produtos distintos, mais o **painel** de números do administrador:
 
 | Produto | Público | Rotas | Doc |

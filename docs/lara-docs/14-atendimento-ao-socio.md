@@ -1,4 +1,4 @@
-Passo a passo para quem atende o sócio (e o público) e precisa orientá-lo no site do clube, `espacos.clubedosfuncionarios.com.br`: entrar, reservar quadra, reservar espaço social, se inscrever em torneio, comprar ingresso, ver replay, acender a luz e assinar documento pelo link. No fim, o que responder para as dúvidas mais comuns e quando passar para outra equipe.
+Passo a passo para quem atende o sócio (e o público) e precisa orientá-lo no site do clube, `cfcsn.com.br`: entrar, reservar quadra, reservar espaço social, se inscrever em torneio, comprar ingresso, ver replay, acender a luz e assinar documento pelo link. No fim, o que responder para as dúvidas mais comuns e quando passar para outra equipe.
 
 ## Antes de começar
 

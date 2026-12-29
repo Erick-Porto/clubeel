@@ -100,31 +100,63 @@ Antes do `NextAuthProvider` vem `<HomologBanner />` (`app/components/UI/homolog-
 
 Também importa `styles/globals.css` e configura FontAwesome (`config.autoAddCss = false` + CSS do core). Metadata: título "Clube dos Funcionários".
 
-## Deploy — [deploy.sh](../../deploy.sh)
+## Deploy — `deploy/site.sh`
 
-Executado no servidor Linux:
-1. `git reset --hard` + `git clean -df` (descarta alterações locais no host).
-2. `git pull origin master`.
-3. `npm ci --include=dev` (devDeps necessárias ao build: `next.config.ts` precisa de TypeScript).
-4. `npm run build`.
-0. Antes de tudo confere se o serviço systemd existe (`SERVICO`, padrão `espacos`; outro nome: `SERVICO=<nome> ./deploy.sh`) e aborta se não existir.
-5. `sudo systemctl restart $SERVICO` e confere se ficou ativo (senão aponta o `journalctl`). O usuário do deploy precisa de sudo para esse restart.
-6. Permissões mínimas: dirs `755`, arquivos `644`, `deploy.sh` `+x`, `.env` `600`. **Nunca `777`** (histórico de comprometimento do host — ver `RELATORIO-CORRECOES.md`).
+Um script só, `deploy/site.sh`, para os dois ambientes. **A pasta `deploy/` está no `.gitignore`**: o repositório é público e o script descreve o servidor. Ele existe só no computador de quem publica e no servidor; peça a cópia à TI e guarde um backup. Substituiu os antigos `deploy.sh` e `deploy-homolog.sh` em 2026-12-29. Pastas, portas e usuários estão no topo dele. Nunca escreva segredo nele. Os comandos `producao` e `homolog` rodam no servidor Linux com `sudo`; o `promover` roda no computador de quem desenvolve (ver abaixo).
+
+**Rode sempre de uma cópia que só o root altera, fora das pastas do site.** Dentro delas o usuário da aplicação pode escrever; se o site fosse invadido, o invasor poderia trocar o script e ganhar root no próximo `sudo`. O caminho padrão que o `promover` procura é `/usr/local/sbin/site.sh`. Mudou o script: atualize a cópia no servidor à mão (o deploy não faz isso). Salve sempre com fim de linha LF; com CRLF (Windows) o bash não o roda.
+
+### `promover`: homolog → master → produção
+
+No computador, na pasta do projeto (Git Bash, sem `sudo`): `bash deploy/site.sh promover`.
+
+1. Mostra os commits que vão entrar e os módulos ainda escondidos, e pergunta se tudo foi testado na homologação. Recusa se a `homolog` local tiver commit que não está no GitHub.
+2. Junta `origin/homolog` em `origin/master` numa pasta temporária: sua pasta e sua branch atual não mudam. Se houver conflito, para.
+3. Roda lint, testes unitários, build e checagem de tipos. O e2e **não** roda aqui.
+4. Pede confirmação e envia a `master` (nunca com `--force`).
+5. Entra no servidor por SSH e roda `site.sh producao deploy`, com as confirmações dele.
+
+Leva a `homolog` **inteira**: o que não foi aprovado precisa estar em `OCULTOS_EM_PRODUCAO`. Configure uma vez, no git do seu computador (não vai para o repositório): `git config site.ssh usuario@servidor` e, se o script estiver em outro lugar, `git config site.script <caminho>`. Sem isso, ele envia a `master` e mostra o comando para rodar no servidor.
+
+Roda no computador de propósito: no servidor da DMZ, exigiria uma credencial com escrita no GitHub.
+
+### No servidor
+
+```bash
+sudo bash site.sh producao status                # o que está no ar e o que há de novo em origin/master
+sudo bash site.sh producao deploy                # publica origin/master
+sudo REF=<commit> bash site.sh producao deploy   # publica um commit específico
+sudo bash site.sh producao rollback              # volta para a versão anterior
+sudo bash site.sh homolog deploy                 # publica origin/homolog em /homolog
+```
+
+`site.sh producao deploy`:
+1. Copia a produção para uma pasta `.novo` (com o mesmo `.env`) e põe lá o commit alvo. Alteração feita à mão no servidor não entra na versão nova.
+2. `npm ci --include=dev` e `npm run build` nessa pasta, com limite de memória; o site segue no ar.
+3. Recusa o build se houver link absoluto em `.next/node_modules` (ver Turbopack, abaixo). Sobe a versão nova numa porta local de teste e confere `/login` (200 e sem a faixa de homologação).
+4. Pede confirmação, para o serviço, troca as pastas e sobe de novo (poucos segundos fora). Se não responder, volta à anterior sozinho.
+5. Guarda **uma** versão anterior, usada pelo `rollback`.
+
+`site.sh homolog deploy` builda na própria pasta da homologação e reinicia o serviço; não guarda a versão anterior, mas mostra o comando com `REF=` para voltar.
+
+**Turbopack e a troca de pastas**: o build cria links em `.next/node_modules/`. No Linux eles são relativos (`../../node_modules/...`) e sobrevivem à pasta ser renomeada; no Windows são absolutos e quebram. Não mova a `.next` separada da `node_modules`.
+
+**Memória do build**: medido em ~1,7 GB (Next 16.5.3, máquina de 12 núcleos), para um limite de 2 GB nos scripts (`BUILD_MEMORIA_MAX`). O Turbopack usa memória fora do heap do Node, então `--max-old-space-size` não a limita.
 
 Ou seja: **o que está em `master` vai para produção** no próximo deploy.
 
 ## Homologação (`/homolog`)
 
-Segunda instância do **mesmo código**, servida pelo mesmo domínio em `https://espacos.clubedosfuncionarios.com.br/homolog/*`. Não abre porta nova na DMZ: entra pelo mesmo 443 do proxy reverso, e o processo escuta só em `127.0.0.1`.
+Segunda instância do **mesmo código**, servida pelo mesmo domínio em `https://cfcsn.com.br/homolog/*`, atrás de uma senha do nginx (`auth_basic`). Não abre porta nova na DMZ: entra pelo mesmo 443 do proxy reverso, e o processo escuta só em `127.0.0.1`.
 
 ```
-navegador ── espacos.clubedosfuncionarios.com.br (proxy reverso, 443)
+navegador ── cfcsn.com.br (Cloudflare → nginx, 443)
                ├─ /homolog/*  → systemd "espacos-homolog" (127.0.0.1:<porta>, branch homolog)
                └─ /*          → systemd da produção      (porta atual, branch master)
 ```
 
 - **Branch `homolog`**: o que está em teste. `master` segue indo para a produção. Função aprovada: merge da feature em `master` (ou de `homolog` inteira, com os módulos ainda não aprovados escondidos — ver abaixo).
-- **Mesma Lara e mesma eRede da produção**: reserva, pagamento, luz e aprovação feitos na homologação são **reais**. A faixa no topo avisa isso.
+- **Mesma Lara da produção**: reserva, luz e aprovação feitas na homologação são **reais**. A faixa no topo avisa isso. **Pagamento e webhook do WhatsApp da Poli** vêm desligados por padrão pelo `site.sh homolog instalar` (credenciais vazias no `.env`): não dá para testar cobrança lá. Se alguém preencher as credenciais da eRede, a cobrança é real.
 - **Código ciente do prefixo** — [utils/base-path.ts](../../utils/base-path.ts) (`BASE_PATH`, `EM_HOMOLOGACAO`, `comBase`, `semBase`). O Next prefixa `<Link>`, `router.push` e `redirect()`; **todo o resto precisa de `comBase`**: `fetch('/api/...')` no cliente (inclusive `PROXY_API` do `api-consume`), `src="/images/..."` em string, `url(...)` em `style`, URL de mídia do replay, `callbackUrl` do `signOut`, `pages.signIn` do NextAuth, `basePath` do `SessionProvider`, `new URL(..., request.url)` em Route Handler, `path` de cookie. Em CSS Module use caminho relativo (`url('../public/images/x.png')`), que o bundler resolve com o prefixo.
 - **Cookies separados** ([utils/auth-cookies.ts](../../utils/auth-cookies.ts)): na homologação os cookies do NextAuth são `*.homolog` com `path=/homolog`, e o `NEXTAUTH_SECRET` é outro; sessão de um ambiente não vale no outro e sair de um não derruba o outro. Em produção ficam os nomes padrão (nenhuma sessão existente é invalidada). O cookie da aprovação usa `COOKIE_PATH = comBase('/aprovacao')`.
 - **Rate limit e cache de pagamentos pendentes** são em memória por processo: cada instância tem o seu.
@@ -137,29 +169,19 @@ O que some: itens do menu (topo, folha "Menu" do celular e menu do usuário), ab
 
 ### Montar no servidor (uma vez)
 
-1. Clonar o repositório numa pasta separada (ex.: `/home/administrator/clubeel-homolog`) e `git checkout homolog`.
-2. `.env` próprio: cópia do da produção, trocando
-   - `NEXT_PUBLIC_BASE_PATH=/homolog`
-   - `NEXTAUTH_URL=https://espacos.clubedosfuncionarios.com.br/homolog/api/auth`
-   - `NEXT_PUBLIC_APP_URL=https://espacos.clubedosfuncionarios.com.br/homolog`
-   - `NEXTAUTH_SECRET=<outro valor>`
-3. `npm ci --include=dev && npm run build`.
-4. Serviço systemd a partir do modelo [deploy/espacos-homolog.service](../../deploy/espacos-homolog.service): ajuste `User`, `WorkingDirectory`, caminho do `npm` e porta copiando do serviço da produção (`systemctl cat <serviço>`), depois `sudo cp` para `/etc/systemd/system/`, `sudo systemctl daemon-reload` e `sudo systemctl enable --now espacos-homolog`.
-5. No proxy reverso (nginx), **sem** remover o prefixo (o Next espera recebê-lo):
-   ```nginx
-   location /homolog {
-       proxy_pass http://127.0.0.1:<porta>;
-       proxy_set_header Host $host;
-       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-       proxy_set_header X-Forwarded-Proto $scheme;
-       add_header X-Robots-Tag "noindex, nofollow" always;
-   }
-   ```
-   Se o `location /` da produção tiver outros headers, copie de lá (o rate limit usa o IP do cliente).
+O `site.sh homolog` faz tudo: `levantamento` (só leitura), `instalar` (usuário próprio, pasta, `.env`, build e serviço systemd isolado em `127.0.0.1`) e `nginx` (senha de acesso e `location /homolog`, sem tirar o prefixo). `verificar` testa de ponta a ponta e pode ser repetido.
+
+O `.env` parte de uma cópia do da produção, trocando:
+- `NEXT_PUBLIC_BASE_PATH=/homolog`
+- `NEXTAUTH_URL=https://cfcsn.com.br/homolog/api/auth`
+- `NEXT_PUBLIC_APP_URL=https://cfcsn.com.br/homolog`
+- `NEXTAUTH_SECRET=<outro valor>`
+
+O arquivo do serviço systemd é gerado pelo próprio `site.sh`.
 
 ### Atualizar
 
-Na pasta da homologação: `./deploy-homolog.sh` (pull da branch `homolog`, build, `sudo systemctl restart espacos-homolog`). O script aborta se o `.env` não tiver `NEXT_PUBLIC_BASE_PATH=/homolog` (para não rodar na pasta da produção) ou se o serviço não existir.
+`sudo bash site.sh homolog deploy` (ver [Deploy](#deploy--deploysitesh)). O script para sem alterar nada se o `.env` não apontar para `https://cfcsn.com.br/homolog`.
 
 Testar local: `NEXT_PUBLIC_BASE_PATH=/homolog npm run build` e `NEXTAUTH_URL=http://localhost:3005/homolog/api/auth next start -p 3005` (no Git Bash do Windows use `MSYS_NO_PATHCONV=1`, senão `/homolog` vira caminho de disco).
 

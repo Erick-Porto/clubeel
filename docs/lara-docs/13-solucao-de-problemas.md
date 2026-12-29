@@ -7,9 +7,9 @@ Sintomas comuns do site do clube, como diagnosticar cada um (onde olhar e o que 
 No servidor do site:
 
 ```bash
-journalctl -u espacos -n 200 --no-pager          # produção
-journalctl -u espacos -f                          # ao vivo
-journalctl -u espacos --since "1 hour ago" | grep -E "\[success\]|ERRO FATAL"
+journalctl -u nextjs-app -n 200 --no-pager       # produção
+journalctl -u nextjs-app -f                       # ao vivo
+journalctl -u nextjs-app --since "1 hour ago" | grep -E "\[success\]|ERRO FATAL"
 journalctl -u espacos-homolog -n 200 --no-pager   # homologação
 ```
 
@@ -63,7 +63,7 @@ Com o sócio (ou reproduzindo com uma conta de teste), abra as ferramentas do de
 - Todos deslogados com "Sua sessão expirou" seguidamente: o Lara está recusando o `Session` dos sócios (problema no Lara) ou o `NEXTAUTH_SECRET` mudou (todos precisam entrar de novo, uma vez).
 
 > [!ATENCAO]
-> Depois de trocar qualquer valor no `.env`, reinicie: `sudo systemctl restart espacos`. As variáveis `NEXT_PUBLIC_*` exigem **novo build** (`./deploy.sh`).
+> Depois de trocar qualquer valor no `.env`, reinicie: `sudo systemctl restart nextjs-app`. As variáveis `NEXT_PUBLIC_*` exigem **novo build** (`sudo bash site.sh producao deploy`; se não houver commit novo, ele pergunta se quer refazer o build).
 
 ## O calendário veio vazio
 
@@ -116,8 +116,8 @@ Procure `[whatsapp/webhook]` no log:
 
 ## O site está fora do ar
 
-1. `systemctl status espacos`. Se parado: `sudo systemctl restart espacos` e veja o log.
-2. Logo depois de um deploy: o build pode ter falhado. Rode `./deploy.sh` de novo e leia a saída. Se o código novo quebrou, volte a versão (ver [Instalação e deploy](02-instalacao-e-deploy.md#voltar-uma-versão)).
+1. `systemctl status nextjs-app`. Se parado: `sudo systemctl restart nextjs-app` e veja o log.
+2. Logo depois de um deploy: o código novo pode ter quebrado algo (build com falha não chega ao ar). Volte a versão com `sudo bash site.sh producao rollback` (ver [Instalação e deploy](02-instalacao-e-deploy.md#voltar-uma-versão)).
 3. Erro 502 do nginx com o serviço ativo: a porta do `proxy_pass` não bate com a do serviço.
 
 ## Módulo não aparece no menu

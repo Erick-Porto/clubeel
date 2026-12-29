@@ -2,7 +2,7 @@ Como o sócio entra no site, faz o primeiro acesso, recupera a senha e altera os
 
 ## Página de boas-vindas
 
-Quem abre `https://espacos.clubedosfuncionarios.com.br` sem estar logado vê a página de boas-vindas com as portas **Entrar** (login do sócio), **RePET** (galeria de replays, sem conta) e **Eventos** (ingressos e torneios, sem conta). Logado, a mesma página vira a home do sócio.
+Quem abre `https://cfcsn.com.br` sem estar logado vê a página de boas-vindas com as portas **Entrar** (login do sócio), **RePET** (galeria de replays, sem conta) e **Eventos** (ingressos e torneios, sem conta). Logado, a mesma página vira a home do sócio.
 
 ## Entrar (`/login`)
 

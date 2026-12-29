@@ -75,98 +75,93 @@ As `NEXT_PUBLIC_*` são lidas **no momento do `npm run build`**. Mudou o valor, 
 
 | Item | Produção | Homologação |
 |---|---|---|
-| Endereço | `https://espacos.clubedosfuncionarios.com.br` | `https://espacos.clubedosfuncionarios.com.br/homolog` |
+| Endereço | `https://cfcsn.com.br` | `https://cfcsn.com.br/homolog` (pede a senha de acesso do nginx) |
 | Branch | `master` | `homolog` |
-| Serviço systemd | `espacos` (padrão do `deploy.sh`) | `espacos-homolog` |
-| Script de publicação | `deploy.sh` | `deploy-homolog.sh` |
-| Escuta em | porta do serviço de produção | `127.0.0.1`, porta do serviço de homologação |
-| Pasta | a confirmar (comentário no script: `/home/administrator/clubeel`) | exemplo no modelo: `/home/administrator/clubeel-homolog` |
+| Serviço systemd | `nextjs-app` | `espacos-homolog` |
+| Publicação (`deploy/site.sh`) | `site.sh producao deploy` | `site.sh homolog deploy` |
 
-O servidor é Linux, na DMZ, com nginx na frente (proxy reverso no 443). O nginx manda `/homolog/*` para a instância de homologação e o resto para a de produção.
+O servidor é Linux, na DMZ, com a Cloudflare e o nginx na frente. O nginx manda `/homolog/*` para a instância de homologação e o resto para a de produção. O endereço antigo, `https://espacos.clubedosfuncionarios.com.br`, redireciona para o novo.
 
 > [!NOTA]
-> A confirmar: o nome do servidor, a pasta da produção, as portas reais das duas instâncias e o arquivo de configuração do nginx. O modelo `deploy/espacos-homolog.service` usa a porta `3001` e o usuário `administrator` só como exemplo.
+> O script fica em `deploy/site.sh`, na pasta do projeto, mas **não vai para o GitHub** (o repositório é público). Peça a cópia à TI. No servidor, rode a cópia que só o root altera, **nunca** a de dentro da pasta do site. Quando o script mudar, atualize essa cópia à mão. Pastas, portas e usuários de cada instância estão no topo do script.
 
 > [!PERIGO]
-> A homologação usa **o mesmo Lara e a mesma eRede da produção**. Reserva, pagamento, luz e aprovação feitos em `/homolog` são reais.
+> A homologação usa **o mesmo Lara da produção**. Reserva, luz e aprovação feitas em `/homolog` são reais. O pagamento vem desligado por padrão lá; se as credenciais da eRede forem preenchidas, a cobrança também é real.
 
 ### O que o nginx precisa ter
 
-- `proxy_set_header X-Real-IP $remote_addr;` e `X-Forwarded-For $proxy_add_x_forwarded_for;` (o rate limit e o IP de quem assina documentos usam esses headers).
-- Na homologação, `location /homolog` **sem** tirar o prefixo (o Next espera recebê-lo).
-- `client_max_body_size 11m` só na rota `/(homolog/)?assinar/api/anexos`, senão anexos acima de 1 MB param no nginx com erro 413.
+O script de instalação já gera esta configuração. Ela serve para conferir ou refazer:
 
-```nginx
-location ~ ^/(homolog/)?assinar/api/anexos$ {
-    client_max_body_size 11m;
-    proxy_pass http://127.0.0.1:<porta da instância>;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-```
+- `X-Real-IP` e `X-Forwarded-For` com `$remote_addr`, e o IP real do visitante vindo da Cloudflare (`real_ip_header CF-Connecting-IP`). O rate limit e o IP de quem assina documentos usam esses headers.
+- Na homologação, `/homolog` **sem** tirar o prefixo (o Next espera recebê-lo).
+- `client_max_body_size 11m` só nas rotas `/assinar/api/anexos` e `/homolog/assinar/api/anexos`, senão anexos acima de 1 MB param no nginx com erro 413.
 
 > [!NOTA]
-> A confirmar com a TI: se essas linhas já estão no nginx da produção e da homologação, e se há outro proxy na frente do nginx.
+> A confirmar no servidor, com `sudo nginx -T`, que a configuração no ar é a gerada pelo script.
 
 ## Publicar em produção
 
-O que está em `master` vai para produção no próximo deploy. No servidor, na pasta da produção:
+O que está em `master` vai para produção no próximo deploy.
+
+Para levar o que já foi testado na `homolog` para a `master` e publicar de uma vez, no computador de quem desenvolve, na pasta do projeto:
 
 ```bash
-./deploy.sh
-# ou, se o serviço tiver outro nome:
-SERVICO=<nome do serviço> ./deploy.sh
+bash deploy/site.sh promover
 ```
 
-O `deploy.sh` faz, nesta ordem:
+Ele mostra o que vai entrar, junta as branches, testa, envia a `master` e aciona o deploy no servidor por SSH, pedindo confirmação em cada passo importante. Leva a `homolog` inteira. A configuração do SSH está no topo do script.
 
-1. Confere se o serviço systemd existe; se não, para sem mexer em nada.
-2. `git reset --hard` e `git clean -df`: **apaga qualquer alteração feita à mão no servidor** (o `.env` fica, porque está no `.gitignore`).
-3. `git pull origin master`.
-4. `npm ci --include=dev` e `npm run build`.
-5. `sudo systemctl restart <serviço>` e confere se ficou ativo. Se não subiu, mostra o comando do log.
-6. Ajusta permissões: pastas `755`, arquivos `644`, `.env` `600`. Nunca use `777`.
+Para publicar só o que já está na `master`, no servidor:
+
+```bash
+sudo bash site.sh producao status   # o que está no ar e o que vai entrar
+sudo bash site.sh producao deploy
+```
+
+O `site.sh producao deploy` faz, nesta ordem:
+
+1. Mostra os commits que vão entrar e pede confirmação.
+2. Prepara a versão nova numa pasta separada, com o mesmo `.env`. **Alteração feita à mão no servidor não vai para a versão nova.**
+3. Instala as dependências e gera o build ali; o site continua no ar.
+4. Sobe a versão nova numa porta local de teste e confere se a tela de login responde.
+5. Pede confirmação e troca as versões, com poucos segundos fora do ar.
+6. Se a versão nova não responder, volta à anterior sozinho.
+
+Se o build ou o teste falhar, a produção não é alterada.
 
 > [!ATENCAO]
 > O reinício derruba por alguns segundos quem estiver usando o site. Pagamentos que estiverem no meio do caminho são conferidos de novo pelo servidor (ver [Integração com o Lara](03-integracao-com-o-lara.md#cache-novas-tentativas-e-estado-em-memória)), mas evite publicar em horário de pico de reservas.
 
 ## Publicar na homologação
 
-Na pasta da homologação:
-
 ```bash
-./deploy-homolog.sh
+sudo bash site.sh homolog deploy
 ```
 
-O script só roda se o `.env` da pasta tiver `NEXT_PUBLIC_BASE_PATH=/homolog` (trava contra rodar na pasta da produção). Ele busca `origin/homolog`, faz o build e reinicia `espacos-homolog`.
+O script só roda se o `.env` da homologação apontar para `https://cfcsn.com.br/homolog`. Ele busca `origin/homolog`, faz o build e reinicia `espacos-homolog`. Para testar o acesso de ponta a ponta: `sudo bash site.sh homolog verificar`.
 
-O `.env` da homologação é uma cópia do da produção com estas diferenças: `NEXT_PUBLIC_BASE_PATH=/homolog`, `NEXTAUTH_URL` e `NEXT_PUBLIC_APP_URL` com `/homolog`, outro `NEXTAUTH_SECRET` e tokens do Lara próprios da homologação.
+O `.env` da homologação é uma cópia do da produção com estas diferenças: `NEXT_PUBLIC_BASE_PATH=/homolog`, `NEXTAUTH_URL` e `NEXT_PUBLIC_APP_URL` com `/homolog`, outro `NEXTAUTH_SECRET`, credenciais da eRede e do webhook do WhatsApp vazias (por padrão) e, se informado na instalação, um token do Lara próprio.
 
 ## Voltar uma versão
 
-Não há script de volta. Como o `deploy.sh` sempre publica o `master`, o caminho seguro é desfazer no `master` e publicar de novo:
+Em produção:
 
 ```bash
-# no computador
-git checkout master
-git pull
-git revert <commit que quebrou>
-git push origin master
-# no servidor, na pasta da produção
-./deploy.sh
+sudo bash site.sh producao rollback
 ```
 
-> [!NOTA]
-> A confirmar: um procedimento de emergência direto no servidor (fazer `git checkout <commit anterior>`, `npm ci --include=dev`, `npm run build` e reiniciar o serviço). Ele funciona, mas deixa a pasta fora do `master`, e o próximo `deploy.sh` volta ao `master`. Use só se o `revert` não puder esperar, e avise quem cuida do código.
+Volta para a versão que estava no ar antes do último deploy, em poucos segundos e sem novo build. Só **uma** versão fica guardada, e o `.env` atual é mantido. Rodar de novo desfaz a volta.
+
+O `master` continua com o código que quebrou: desfaça lá também (`git revert <commit>` e `git push`), senão o próximo deploy publica o problema de novo. Para publicar um commit específico: `sudo REF=<commit> bash site.sh producao deploy`.
+
+Na homologação não há versão guardada: `sudo REF=<commit anterior> bash site.sh homolog deploy` (o próprio deploy mostra o comando no fim).
 
 ## Ver se está no ar
 
 ```bash
-systemctl status espacos
-journalctl -u espacos -n 100 --no-pager
-journalctl -u espacos -f   # acompanhar ao vivo
+systemctl status nextjs-app
+journalctl -u nextjs-app -n 100 --no-pager
+journalctl -u nextjs-app -f   # acompanhar ao vivo
 ```
 
-Na homologação, troque `espacos` por `espacos-homolog`. O que procurar nos logs está em [Solução de problemas](13-solucao-de-problemas.md).
+Na homologação, troque `nextjs-app` por `espacos-homolog`. O que procurar nos logs está em [Solução de problemas](13-solucao-de-problemas.md).

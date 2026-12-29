@@ -85,9 +85,7 @@ Tire com uma **conta de teste**, sem CPF, nome ou dado de sócio real, e sem QR 
 |---|---|
 | `01`, `05` | O caminho "Escolher pela data" dos espaços sociais está só no código local, ainda não no `master` |
 | `02` | Versão do Node.js no servidor; o `.env.example` citado no `README.md` do repositório não existe |
-| `02` | Nome do servidor, pasta da produção, portas reais das duas instâncias e arquivo do nginx |
-| `02`, `08` | Se o nginx já tem `X-Real-IP`, `X-Forwarded-For` e `client_max_body_size 11m` nos anexos, e se há outro proxy na frente |
-| `02` | Procedimento de volta de emergência direto no servidor (não há script) |
+| `02`, `08` | Se a configuração do nginx no ar é a gerada pelo script de instalação (`X-Real-IP`, IP real da Cloudflare e `client_max_body_size 11m` nos anexos) |
 | `03`, `13` | Se o escopo `site` cobre `webhooks/whatsapp` ou se o webhook precisa de outro token |
 | `03` | Imagens com o endereço interno do Lara não abrem fora da rede do clube |
 | `05` | Se o agendamento de uma reserva social pode aparecer como pendente no carrinho de quadras |

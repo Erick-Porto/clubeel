@@ -14,7 +14,7 @@ Front-end Next.js 16 (React 19, TypeScript) do Clube dos Funcionários da CSN. D
 
 - `npm run dev` · `npm run build` · `npm run lint`
 - Valide com `npx tsc --noEmit`, `npm run lint` e `npm run build`. Só a assinatura remota e o Termo de Menores têm testes: `npm run test` (Vitest) e `npm run test:e2e` (Playwright contra uma Lara falsa).
-- `master` vai para produção no próximo deploy (`deploy.sh`, serviço systemd atrás do nginx, instância única).
+- `master` vai para produção no próximo deploy (`deploy/site.sh producao deploy`, script **fora do git**, no `.gitignore`; serviço systemd atrás do nginx, instância única).
 
 ## Regras invioláveis
 
@@ -25,7 +25,7 @@ Front-end Next.js 16 (React 19, TypeScript) do Clube dos Funcionários da CSN. D
 5. Nos módulos Replay, Luz, Aprovação, Espaços sociais, Torneios, Ingressos, Assinatura remota, Termo de Menores e Painel, **o front não decide nada**: exiba o que a Lara responde (`reason`/`error`/mensagem) e não reimplemente regra de negócio.
 6. Rota de sócio protegida → adicionar ao `matcher` de `proxy.ts` (o antigo `middleware.ts`, renomeado no Next 16; não é o proxy `/api/backend`). `/replay` é pública por decisão de negócio; `/aprovacao` tem sessão própria (cookie httpOnly) e não usa NextAuth; `/assinar` também não, e o layout raiz nem monta os provedores de sócio lá (`app/components/casca-do-site.tsx`). Nada no site linka para `/assinar`. A raiz `/` também fica fora do matcher: sem sessão ela mostra a página de boas-vindas (Entrar, RePET, Eventos). Em `/torneios` só `inscricoes` e `times/*` exigem login; lista, detalhe, chaveamento e as telas da equipe (`/torneios/equipe` e `/torneios/<id>/equipe`, código de lançamento no header `Tournament-Code`) são abertos. Em `/ingressos` só o pedido do sócio (`meus/:path+`) exige login; vitrine, evento, compra (`/ingressos/<id>/comprar`), pedido do não sócio (`/ingressos/pedido/<id>`, token do link trocado por cookie httpOnly), "perdi o link" e `/ingressos/meus` (sem login: CPF + e-mail + código do não sócio) são abertos. Em `/termo-menores` só `<codigo>/socio` exige login; o link do evento e o formulário sem login são abertos, e `/termo-menores/entrada` usa o cookie do aparelho (sem provedores de sócio, como a `/assinar`). `/painel` está no matcher (exige sessão), mas quem decide se o sócio é administrador é a Lara (`dashboard/access`) a cada página; `dashboard/*` é chamado só pelo servidor e **não** entra na allowlist do proxy.
 7. Rate limit e cache de pagamentos pendentes são em memória (um processo só).
-8. O site também roda em `/homolog` (branch `homolog`, segunda instância, serviço `espacos-homolog`, `deploy-homolog.sh`). Caminho absoluto fora de `<Link>`/`router.push`/`redirect()` — `fetch`, `src`, `callbackUrl`, `path` de cookie, `new URL` — passa por `comBase` (`utils/base-path.ts`).
+8. O site também roda em `/homolog` (branch `homolog`, segunda instância, serviço `espacos-homolog`, `deploy/site.sh homolog deploy`). Caminho absoluto fora de `<Link>`/`router.push`/`redirect()` — `fetch`, `src`, `callbackUrl`, `path` de cookie, `new URL` — passa por `comBase` (`utils/base-path.ts`).
 
 ## Convenções
 

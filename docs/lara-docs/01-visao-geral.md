@@ -1,4 +1,4 @@
-O site do clube (repositório `clubeel`, em produção em `https://espacos.clubedosfuncionarios.com.br`) é o front-end em Next.js que o sócio e o público usam para reservar quadras e espaços sociais, se inscrever em torneios, comprar ingressos, ver replays, acender a luz da quadra e assinar documentos a distância. Ele não tem banco de dados nem regra de negócio própria: tudo mora no Lara, que o site chama pelo servidor.
+O site do clube (repositório `clubeel`, em produção em `https://cfcsn.com.br`) é o front-end em Next.js que o sócio e o público usam para reservar quadras e espaços sociais, se inscrever em torneios, comprar ingressos, ver replays, acender a luz da quadra e assinar documentos a distância. Ele não tem banco de dados nem regra de negócio própria: tudo mora no Lara, que o site chama pelo servidor.
 
 > [!NOTA]
 > Estado descrito: branch `master`, commit `1cf1df9` (23/11/2026), mais as alterações locais de espaços sociais ("escolher pela data") que ainda não foram para o `master`. O painel de dashboards (`/painel`) entrou no `master` em 29/12/2026. Ver [Dashboards](09-dashboards.md).

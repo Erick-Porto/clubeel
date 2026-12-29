@@ -84,8 +84,9 @@ Se a Lara mudar o formato de datas, revise todos esses pontos juntos.
 - **Lógica de extração de arrays duplicada** (CartContext, `utils/lara.ts`, `replay-api.ts`) porque a Lara não é consistente no envelope das respostas.
 - **Hold de 10 min** está hardcoded no `Clock`; tem de bater com a Lara.
 - Várias páginas antigas disparam `toast.error("Sessão inválida...")` quando `status` ainda não é `authenticated` em algum render — pode gerar toasts espúrios.
-- **Homologação usa a Lara e a eRede de produção**: tudo que se testa lá é real (cobrança, reserva, luz, aprovação no Questor).
-- `deploy.sh` faz `git reset --hard` + `git clean -df` no host: qualquer arquivo não versionado fora do `.gitignore` some (o `.env` está protegido pelo ignore).
+- **Homologação usa a Lara de produção**: o que se testa lá é real (reserva, luz, aprovação no Questor). A eRede vem desligada por padrão pelo `site.sh homolog instalar`; se as credenciais forem preenchidas, a cobrança também é real.
+- **Não rode o `deploy/site.sh` com `sudo` de dentro da pasta do site**: use a cópia do servidor que só o root altera (ver 01).
+- `deploy/site.sh` faz `git reset --hard` + `git clean -df`: arquivo não versionado fora do `.gitignore` não vai para a versão nova (o `.env` está protegido pelo ignore). Na produção ele ainda fica na pasta da versão anterior, até o deploy seguinte.
 
 ## Termo de Menores — cuidados
 
