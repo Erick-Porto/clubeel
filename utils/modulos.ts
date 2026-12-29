@@ -13,6 +13,7 @@ import { EM_HOMOLOGACAO } from "./base-path";
  * de 2026-10-29. Para liberar um módulo, basta tirá-lo da lista.
  *
  * Eventos (chaves `ingressos` e `torneios`) foi liberado em 2026-11-04.
+ * `painel` (dashboards do administrador) foi liberado em 2026-12-29.
  */
 const OCULTOS_EM_PRODUCAO = ["social"];
 

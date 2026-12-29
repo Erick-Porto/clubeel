@@ -59,5 +59,10 @@ export const config = {
     // login e a entrada do evento (aparelho da equipe, pareado por QR) ficam
     // FORA. Sem sessão, o login volta para cá pelo callbackUrl.
     "/termo-menores/:codigo/socio",
+    // Painel (dashboards do administrador): sem sessão vai ao login e volta
+    // para cá. Ser administrador NÃO é conferido aqui — quem decide é a Lara
+    // (GET /api/dashboard/access, a cada página; ver docs 19).
+    "/painel",
+    "/painel/:path*",
   ]
 }

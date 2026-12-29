@@ -2,7 +2,7 @@
 
 Esta pasta tem uma documentação por arquivo para publicar no **Lara › Docs**. O Docs não tem API de escrita: a TI cria cada uma em **Docs › Nova documentação › aba Markdown › Abrir arquivo .md**, preenche o formulário com a linha da tabela abaixo e publica.
 
-Estado descrito: branch `master`, commit `1cf1df9` (23/11/2026), mais as alterações locais de espaços sociais ("escolher pela data"); o painel (`09`) vem da branch `homolog` (commit `295f0e2`). Levantamento feito em 01/12/2026.
+Estado descrito: branch `master`, commit `1cf1df9` (23/11/2026), mais as alterações locais de espaços sociais ("escolher pela data"); o painel (`09`) entrou no `master` em 29/12/2026. Levantamento feito em 01/12/2026.
 
 ## Documentações
 
@@ -16,7 +16,7 @@ Estado descrito: branch `master`, commit `1cf1df9` (23/11/2026), mais as altera�
 | `06-torneios.md` | Site do clube — torneios | Lista, inscrição por categoria, pagamento, times e convites, chaveamento público e área da equipe com código de lançamento, com as mensagens de recusa e o que cada uma quer dizer. | TI | site do clube, torneios, eventos |
 | `07-ingressos.md` | Site do clube — ingressos | Venda de ingressos para sócio e não sócio: lotes, vários dias e sessões, cupom, lugar marcado e mesa cativa, link do pedido e "Meus ingressos" por código, pagamento e mensagens de recusa. | TI | site do clube, ingressos, eventos |
 | `08-assinatura-remota.md` | Site do clube — assinatura remota | Como a pessoa assina um documento pelo link enviado pelo atendimento: etapas, regras, mensagens finais e o que fazer em cada uma, câmera no WhatsApp e a configuração de token e nginx. | TI | site do clube, assinatura remota, documentos |
-| `09-dashboards.md` | Site do clube — dashboards (painel) | Painel de vendas de ingressos e das lojas do clube para administradores, hoje só na homologação: quem acessa, os painéis, as mensagens e as rotas do Lara. | TI | site do clube, dashboards, painel |
+| `09-dashboards.md` | Site do clube — dashboards (painel) | Painel de vendas de ingressos e das lojas do clube para administradores: quem acessa, os painéis, as mensagens e as rotas do Lara. | TI | site do clube, dashboards, painel |
 | `10-login-e-conta-do-socio.md` | Site do clube — login e conta do sócio | Entrada do sócio, primeiro acesso com matrícula, recuperação de senha, perfil e sessão, com as mensagens de cada passo e o que acontece por trás. | TI | site do clube, login, sócio |
 | `11-replay-e-luz-da-quadra.md` | Site do clube — replay e luz da quadra | O replay de lances gravados nas quadras (galeria pública e meus vídeos, 7 dias) e o acionamento da luz da quadra pelo celular no uso livre, com regras e recusas. | TI | site do clube, replay, luz da quadra |
 | `12-aprovacao-de-compras.md` | Site do clube — aprovação de compras | Área da diretoria para aprovar ou reprovar ordens de compra do Questor pelo Lara: login próprio, fila, resultado da decisão e mensagens de erro. | TI | site do clube, aprovação de compras, questor |
@@ -94,7 +94,7 @@ Tire com uma **conta de teste**, sem CPF, nome ou dado de sócio real, e sem QR 
 | `06` | Se o limite do `staff/check` (10/min) é por IP |
 | `07` | Limites por IP do Lara para ingressos e o mapa, contados juntos para todos; `payment_method` `"debit"` |
 | `08` | Câmera pelo navegador do WhatsApp em Android e iPhone reais |
-| `09` | Data de entrada do painel no `master` e em produção |
+| `09` | Data do deploy do painel em produção |
 | `10` | Se o Lara exige outra prova de identidade na troca de senha pelo perfil |
 | `13` | Nomes e contatos dos responsáveis de cada assunto |
 

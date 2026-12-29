@@ -122,7 +122,7 @@ Procure `[whatsapp/webhook]` no log:
 
 ## Módulo não aparece no menu
 
-Em produção, espaços sociais (e o painel, quando entrar) ficam ocultos de propósito (`utils/modulos.ts`). As páginas abrem por URL. Liberar exige mudança no código e deploy.
+Em produção, espaços sociais ficam ocultos de propósito (`utils/modulos.ts`). As páginas abrem por URL. Liberar exige mudança no código e deploy.
 
 ## Quem acionar
 

@@ -1,7 +1,7 @@
 O site do clube (repositório `clubeel`, em produção em `https://espacos.clubedosfuncionarios.com.br`) é o front-end em Next.js que o sócio e o público usam para reservar quadras e espaços sociais, se inscrever em torneios, comprar ingressos, ver replays, acender a luz da quadra e assinar documentos a distância. Ele não tem banco de dados nem regra de negócio própria: tudo mora no Lara, que o site chama pelo servidor.
 
 > [!NOTA]
-> Estado descrito: branch `master`, commit `1cf1df9` (23/11/2026), mais as alterações locais de espaços sociais ("escolher pela data") que ainda não foram para o `master`. O painel de dashboards (`/painel`) existe só na branch `homolog`. Ver [Dashboards](09-dashboards.md).
+> Estado descrito: branch `master`, commit `1cf1df9` (23/11/2026), mais as alterações locais de espaços sociais ("escolher pela data") que ainda não foram para o `master`. O painel de dashboards (`/painel`) entrou no `master` em 29/12/2026. Ver [Dashboards](09-dashboards.md).
 
 ## Para quem é
 
@@ -12,7 +12,7 @@ O site do clube (repositório `clubeel`, em produção em `https://espacos.clube
 | **Equipe do torneio** | Código de lançamento do torneio, sem login | Lança resultados dos jogos em `/torneios/<id>/equipe` |
 | **Quem recebeu um link de assinatura** | Link enviado pelo atendimento | Assina ou recusa um documento em `/assinar` |
 | **Diretoria** | Matrícula + senha da aprovação (sessão própria) | Aprova ou reprova ordens de compra do Questor em `/aprovacao` |
-| **Administrador do site** | Mesmo login do sócio, com perfil `administrador` dado no Lara | Dashboards em `/painel` (só na homologação por enquanto) |
+| **Administrador do site** | Mesmo login do sócio, com perfil `administrador` dado no Lara | Dashboards em `/painel` |
 
 ## Áreas e endereços
 
@@ -35,7 +35,7 @@ O site do clube (repositório `clubeel`, em produção em `https://espacos.clube
 | Painel (dashboards) | `/painel/...` | Sim, e o Lara confere se é administrador |
 
 > [!NOTA]
-> **Espaços sociais** e **Painel** ainda estão na lista de módulos ocultos em produção (`utils/modulos.ts`): em produção somem só as entradas (menu, abas, atalhos); quem tiver a URL ainda abre a página. Na homologação aparecem.
+> **Espaços sociais** ainda está na lista de módulos ocultos em produção (`utils/modulos.ts`): em produção somem só as entradas (menu, abas, atalhos); quem tiver a URL ainda abre a página. Na homologação aparecem.
 
 ## Tecnologias
 

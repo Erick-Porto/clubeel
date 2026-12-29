@@ -195,7 +195,7 @@ Detalhes em [Assinatura remota](08-assinatura-remota.md).
 
 `POST aprovacao/login`, `GET aprovacao/ordens`, `GET aprovacao/ordens/{cd}`, `POST aprovacao/ordens/{cd}/decidir`. Chamadas por páginas de servidor, com `Authorization: Bearer <JWT do diretor>` e **sem** o token do site. Detalhes em [Aprovação de compras](12-aprovacao-de-compras.md).
 
-### Painel (só na homologação)
+### Painel
 
 `GET dashboard/access`, `GET dashboard/tickets/events`, `GET dashboard/tickets/events/{id}/summary|sales-by-day|by-lot|by-channel|by-method`, `GET dashboard/sales/stores`, `GET dashboard/sales?from&to&stores[]`. Chamadas só pelo servidor, com o token do site e o `Session`. Ficam fora da lista do proxy de propósito. Detalhes em [Dashboards](09-dashboards.md).
 

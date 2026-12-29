@@ -1,7 +1,7 @@
-O painel (`/painel`) mostra números para a gestão do clube: vendas de ingressos por evento e vendas das lojas do clube (MultiVendas). Quem entra é o sócio com perfil de administrador, definido no Lara. Hoje o painel existe **só na homologação**.
+O painel (`/painel`) mostra números para a gestão do clube: vendas de ingressos por evento e vendas das lojas do clube (MultiVendas). Quem entra é o sócio com perfil de administrador, definido no Lara.
 
 > [!ATENCAO]
-> O painel está na branch `homolog` (commit `295f0e2`, 12/11/2026) e **não está no `master`**: em produção, `/painel` não existe. Mesmo quando for para o `master`, ele começa oculto do menu (`utils/modulos.ts`) até ser liberado.
+> O painel entrou no `master` em 29/12/2026, já com o link no menu dos administradores. Em produção, passa a existir a partir do deploy seguinte.
 
 ## Quem acessa
 
@@ -45,7 +45,7 @@ O painel (`/painel`) mostra números para a gestão do clube: vendas de ingresso
 - Rotas do Lara (todas `GET`, só pelo servidor, com o token do site e o `Session`): `dashboard/access`, `dashboard/tickets/events`, `dashboard/tickets/events/{id}/summary`, `…/sales-by-day`, `…/by-lot`, `…/by-channel`, `…/by-method`, `dashboard/sales/stores` e `dashboard/sales?from&to&stores[]`.
 - Essas rotas **não** estão na lista do proxy de propósito: o navegador nunca as chama.
 - O site não guarda cache das respostas: um cache serviria a resposta de um administrador a outra pessoa sem o Lara conferir o perfil.
-- Arquivos (na branch `homolog`): `app/painel/**`, `app/components/Painel/`, `services/dashboard-api.ts`, `utils/painel.ts`.
+- Arquivos: `app/painel/**`, `app/components/Painel/`, `services/dashboard-api.ts`, `utils/painel.ts`.
 
 > [!NOTA]
-> A confirmar: a data de entrada do painel no `master` e na produção.
+> A confirmar: a data do deploy do painel em produção.
