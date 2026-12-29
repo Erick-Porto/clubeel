@@ -4,7 +4,7 @@
 
 | Item | Versão / detalhe |
 |---|---|
-| Next.js | `15.5.20` — **layout misto**: App Router em `app/` (páginas) + Pages Router em `pages/api/` (só APIs) |
+| Next.js | `16.5.3` (Turbopack no dev e no build; exige **Node 20.9+**) — **layout misto**: App Router em `app/` (páginas) + Pages Router em `pages/api/` (só APIs) |
 | React | 19.1 (`useActionState` usado na área de aprovação) |
 | TypeScript | 5, `strict: true` |
 | Auth | `next-auth` 4.24 (JWT, provider Credentials) |
@@ -13,25 +13,28 @@
 | Imagens | `sharp` instalado; `images.unoptimized: true` no `next.config.ts` |
 | Runtime de produção | `next start` como serviço **systemd** (nome padrão no script: `espacos`), atrás do **nginx** (proxy reverso); instância única |
 
-Scripts (`package.json`): `dev` (`next dev --turbo`), `build`, `start`, `lint` (`next lint`), `test` (Vitest) e `test:e2e` (Playwright). Os testes cobrem só a assinatura remota ([15](15-assinatura-remota.md#testes)); `vitest`, `@playwright/test` são devDependencies e `pdfjs-dist` (leitura do PDF na assinatura) é dependência.
+Scripts (`package.json`): `dev` (`next dev`), `build`, `start`, `lint` (`eslint .`; o `next lint` acabou no Next 16 e o `next build` não roda mais lint), `test` (Vitest) e `test:e2e` (Playwright). Os testes cobrem só a assinatura remota ([15](15-assinatura-remota.md#testes)); `vitest`, `@playwright/test` são devDependencies e `pdfjs-dist` (leitura do PDF na assinatura) é dependência.
 
 ## Arquivos de configuração
 
 ### [next.config.ts](../../next.config.ts)
 - `reactStrictMode: false`.
+- `agentRules: false` e `experimental.agentUpgrade: false`: sem isso o `next dev` escreve um `AGENTS.md` na raiz e `next dev`/`next build` em terminal interativo (deploy) param oferecendo atualizar o Next.
 - `images.unoptimized: true`, `dangerouslyAllowSVG: true`, `qualities: [100]`.
 - `remotePatterns` liberando: `plus.unsplash.com`, `i.imgur.com`, `www.folhadointerior.com.br`, `lara.clubedosfuncionarios.com.br`, `clubedosfuncionarios.com.br`, `placehold.co`, `http://192.168.100.48:8000` (Lara interna). **Imagem de host novo no `<Image>` exige adicionar aqui.**
 - `basePath` lido de `NEXT_PUBLIC_BASE_PATH` (vazio em produção, `/homolog` na homologação — ver [Homologação](#homologação-homolog)).
 - Há um bloco de `rewrites` comentado (antiga forma de proxy) — o proxy real é `pages/api/backend/[...path].ts`.
 
 ### [tsconfig.json](../../tsconfig.json)
-- `moduleResolution: bundler`, `jsx: preserve`, `allowJs`.
+- `moduleResolution: bundler`, `jsx: react-jsx` (exigido pelo Next 16; ele reescreve o arquivo se faltar), `allowJs`.
 - `paths` `@/*`, `@/components/*`, `@/services/*` etc. **existem mas não são usados** — o projeto usa imports relativos (decisão registrada no `RELATORIO-CORRECOES.md`). Não reintroduza `@/`.
 
 ### [eslint.config.mjs](../../eslint.config.mjs)
-- Flat config estendendo `next/core-web-vitals` + `next/typescript`.
+- Flat config com `eslint-config-next/core-web-vitals` + `/typescript`. As regras do React Compiler (`react-hooks/set-state-in-effect`, `refs`, `purity`, `immutability`, `static-components`) ficam como **aviso**: o site não usa o compilador e o código é anterior a elas.
 
-### [middleware.ts](../../middleware.ts)
+### [proxy.ts](../../proxy.ts)
+O antigo `middleware.ts`: o Next 16 renomeou a convenção e passou a rodá-la em Node.js (não mais Edge). Nestes docs, "middleware" é este arquivo; "proxy" sozinho é o `/api/backend`.
+
 `withAuth` do NextAuth (`next-auth/middleware`) com `pages.signIn: "/login"` (sem prefixo: o withAuth aplica o basePath sozinho) e, na homologação, o nome próprio do cookie de sessão (`utils/auth-cookies.ts`). Sem sessão, redireciona para `/login?callbackUrl=<rota>` — na homologação `/homolog/login?callbackUrl=%2Fhomolog%2F...`; `safeCallbackUrl` tira o prefixo antes do `router.push`.
 
 `matcher` atual (rotas que **exigem sessão de sócio**):
@@ -165,7 +168,7 @@ Testar local: `NEXT_PUBLIC_BASE_PATH=/homolog npm run build` e `NEXTAUTH_URL=htt
 | Arquivo | Situação |
 |---|---|
 | `README.md` | Marketing/visão antiga; cita Mercado Pago (já substituído pela eRede). Desatualizado. |
-| `RELATORIO-CORRECOES.md` | Relatório da correção de segurança (C1–C4, A1–A2, M1–M4). Útil para contexto; cita caminhos `src/pages/...` e Next 15.2.0 que **não correspondem mais** ao repo atual (`pages/` na raiz, Next 15.5.20). |
+| `RELATORIO-CORRECOES.md` | Relatório da correção de segurança (C1–C4, A1–A2, M1–M4). Útil para contexto; cita caminhos `src/pages/...` e Next 15.2.0 que **não correspondem mais** ao repo atual (`pages/` na raiz, Next 16.5.3). |
 | `j3.txt` | Arquivo de cookies do curl (CSRF NextAuth) versionado por engano. Lixo; candidato a remoção. |
 | `transferRules.ts` | Vazio. |
 | `tsconfig.tsbuildinfo`, `next-env.d.ts` | Gerados (ignorados pelo `.gitignore`). |

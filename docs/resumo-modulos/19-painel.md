@@ -50,7 +50,7 @@
 
 ## Proteção
 
-1. `middleware.ts`: `/painel` e `/painel/:path*` no `matcher`. Sem sessão → login, voltando ao painel.
+1. `proxy.ts`: `/painel` e `/painel/:path*` no `matcher`. Sem sessão → login, voltando ao painel.
 2. Com sessão: cada página chama `dashboard/access` no servidor e aplica a tabela acima. Ser administrador **não** é conferido no middleware nem no cliente.
 3. Link "Painel" no menu do usuário (`header.tsx`) só com `session.user.site_role === 'administrador'` e `moduloVisivel('painel')`. Sessões abertas antes desta mudança não têm o campo: o link aparece depois de um novo login. A URL funciona do mesmo jeito.
 4. `painel` saiu de `OCULTOS_EM_PRODUCAO` (`utils/modulos.ts`) em 2026-12-29: o link aparece também em produção, só para administradores.

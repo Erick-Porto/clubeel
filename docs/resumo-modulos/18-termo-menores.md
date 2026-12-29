@@ -29,7 +29,7 @@ A assinatura em si acontece na área [`/assinar`](15-assinatura-remota.md), que 
 | `app/termo-menores/entrada/api/*` | Route Handlers | `parear`, `estado`, `operador`, `buscar`, `retorno`, `termos/[termo]` (+ `foto/[quem]`, `anexos/[id]`, `conferir`, `acompanhante`) |
 | `app/termo-menores/layout.tsx` | server | Metadata `noindex`, `referrer: no-referrer` |
 | `app/termo-menores/[codigo]/page.tsx` | cliente | Entrada do link: evento, aberto/fechado, "O menor vai com quem?", os dois caminhos |
-| `app/termo-menores/[codigo]/socio/page.tsx` | cliente | Caminho do sócio (protegido pelo `middleware.ts`) |
+| `app/termo-menores/[codigo]/socio/page.tsx` | cliente | Caminho do sócio (protegido pelo `proxy.ts`) |
 | `app/termo-menores/[codigo]/formulario/page.tsx` | cliente | Caminho declarado (sem login): e-mail → código → formulário |
 | `app/termo-menores/componentes/*` | cliente | Casca do evento (visual do site), escolha do tipo e do parentesco, campo com erro |
 | `app/termo-menores/entrada/page.tsx` | cliente | Operador, busca, cartão, ociosidade |
@@ -38,7 +38,7 @@ A assinatura em si acontece na área [`/assinar`](15-assinatura-remota.md), que 
 | `app/termo-menores/cliente.ts`, `tipos.ts` | cliente | `chamar`/`baixar` (`no-store`), `errosPorCampo`, datas; contratos |
 | [styles/termo-menores.module.css](../../styles/termo-menores.module.css) | CSS | As duas áreas (tokens v4, claro e escuro) |
 
-Fora da pasta: `headers()` em [next.config.ts](../../next.config.ts) (mesmos headers da `/assinar` para `/termo-menores/**`), [app/robots.ts](../../app/robots.ts) (`Disallow: /termo-menores`), [middleware.ts](../../middleware.ts) (`/termo-menores/:codigo/socio`), [casca-do-site.tsx](../../app/components/casca-do-site.tsx) (`areaDaEntrada`: sem provedores de sócio na entrada), e na `/assinar`: cookie `assinatura_aviso` (ver [15](15-assinatura-remota.md#vindo-do-termo-de-menores)).
+Fora da pasta: `headers()` em [next.config.ts](../../next.config.ts) (mesmos headers da `/assinar` para `/termo-menores/**`), [app/robots.ts](../../app/robots.ts) (`Disallow: /termo-menores`), [proxy.ts](../../proxy.ts) (`/termo-menores/:codigo/socio`), [casca-do-site.tsx](../../app/components/casca-do-site.tsx) (`areaDaEntrada`: sem provedores de sócio na entrada), e na `/assinar`: cookie `assinatura_aviso` (ver [15](15-assinatura-remota.md#vindo-do-termo-de-menores)).
 
 ## Cookies
 

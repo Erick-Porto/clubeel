@@ -41,6 +41,12 @@ const HEADERS_TERMO_MENORES = HEADERS_ASSINATURA;
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  // O `next dev` do 16 escreve um AGENTS.md na raiz e, em terminal interativo,
+  // `next dev`/`next build` param para oferecer atualização do Next (inclusive no
+  // deploy). As instruções do projeto ficam no CLAUDE.md; versão nova é decisão
+  // nossa, com teste.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   ...(basePath ? { basePath } : {}),
   async headers() {
     return [

@@ -2,10 +2,10 @@ Como rodar o site do clube no computador, quais variáveis de ambiente ele preci
 
 ## Rodar no computador
 
-Pré-requisitos: Node.js e npm, Git e acesso ao repositório `clubeel`.
+Pré-requisitos: Node.js 20.9 ou mais novo e npm, Git e acesso ao repositório `clubeel`.
 
 > [!NOTA]
-> A confirmar: o `README.md` do repositório pede "Node.js 18+", mas não há `engines` no `package.json`. Confira a versão instalada no servidor (`node -v`) e use a mesma.
+> O Next 16 não roda em Node.js abaixo de 20.9 (`engines` no `package.json`). Confira a versão instalada no servidor (`node -v`) e use a mesma.
 
 ```bash
 git clone <endereço do repositório clubeel>

@@ -29,7 +29,7 @@ async function API_CONSUME<T = any>(
     const url = `${baseURL}/${cleanEndpoint}`;
     
     const appToken = process.env.INTERNAL_LARA_API_TOKEN;
-    let requestHeaders: Record<string, string> = {
+    const requestHeaders: Record<string, string> = {
         'Content-Type': 'application/json',
         ...headers
     };

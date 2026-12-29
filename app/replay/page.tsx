@@ -9,7 +9,7 @@
  *
  * Página ABERTA — não exige login, por decisão de negócio: o replay é do jogo,
  * e o jogo aconteceu em espaço coletivo. Por isso `/replay` não entra no
- * matcher do `middleware.ts`.
+ * matcher do `proxy.ts`.
  */
 
 import { useCallback, useEffect, useState } from "react";

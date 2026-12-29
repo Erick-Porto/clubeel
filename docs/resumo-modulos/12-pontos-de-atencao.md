@@ -98,7 +98,7 @@ Se a Lara mudar o formato de datas, revise todos esses pontos juntos.
 ## Documentos desatualizados no repositório
 
 - `README.md`: cita **Mercado Pago** (substituído pela eRede), 7 rotas, mapa interativo e polling de 30 s na grade (o polling de 30 s é na lista de quadras; a página da quadra recarrega a cada 150 s).
-- `RELATORIO-CORRECOES.md`: cita `src/pages/...` e `src/utils/...` (hoje `pages/` e `utils/` na raiz) e "Next fixado em 15.2.0" (hoje 15.5.20). O conteúdo de segurança continua válido.
+- `RELATORIO-CORRECOES.md`: cita `src/pages/...` e `src/utils/...` (hoje `pages/` e `utils/` na raiz) e "Next fixado em 15.2.0" (hoje 16.5.3). O conteúdo de segurança continua válido.
 - `j3.txt` (cookie jar do curl) e `transferRules.ts` (vazio) são lixo versionado.
 
 ## Proxy: `schedule(/.*)?` é amplo

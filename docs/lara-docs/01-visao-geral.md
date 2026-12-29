@@ -41,7 +41,7 @@ O site do clube (repositório `clubeel`, em produção em `https://espacos.clube
 
 | Item | Detalhe |
 |---|---|
-| Framework | Next.js 15.5 (App Router nas páginas, Pages Router só nas rotas `pages/api/*`), React 19, TypeScript |
+| Framework | Next.js 16.5 (App Router nas páginas, Pages Router só nas rotas `pages/api/*`), React 19, TypeScript |
 | Login do sócio | NextAuth 4 (JWT, provider de credenciais que chama o `login` do Lara) |
 | Estilo | CSS Modules, FontAwesome, `react-toastify` para avisos |
 | Pagamento | eRede (cartão de crédito e débito); o site cria e confere a transação |

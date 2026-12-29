@@ -144,7 +144,7 @@ Gestão de estado global (CartContext) e finalização financeira.
 
 Siga os passos abaixo para rodar o projeto localmente.
 
-Pré-requisitos: Node.js 18+ e NPM/Yarn.
+Pré-requisitos: Node.js 20.9+ e NPM/Yarn.
 
 # 1. Clone o repositório
 git clone https://seu-repositorio/clubeel.git

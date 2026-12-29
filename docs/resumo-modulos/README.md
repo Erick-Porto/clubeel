@@ -6,7 +6,7 @@
 ## 1. O que é
 
 Front-end web do **Clube dos Funcionários da CSN (CFCSN)**, Volta Redonda/RJ — produção em `espacos.clubedosfuncionarios.com.br`.
-É uma aplicação **Next.js 15 (React 19, TypeScript)** que serve nove produtos distintos, mais o **painel** de números do administrador:
+É uma aplicação **Next.js 16 (React 19, TypeScript)** que serve nove produtos distintos, mais o **painel** de números do administrador:
 
 | Produto | Público | Rotas | Doc |
 |---|---|---|---|
@@ -74,7 +74,7 @@ Regras de ouro dessa arquitetura:
 | `utils/` | Helpers: segurança (`sanitize`, `rate-limit`, `callback-url`), pagamento (`erede`, `lara`, `pending-payments`, `bank-identifier`), formatação (`replay`, `lighting`, `uriGen`) | por domínio |
 | `styles/` | CSS Modules (um por componente/tela) + `globals.css` (tokens de cor grená) | [11](11-ui-compartilhada.md) |
 | `types/next-auth.d.ts` | Augment dos tipos de `Session`/`User`/`JWT` | [02](02-autenticacao-socio.md) |
-| `middleware.ts` | NextAuth middleware: rotas que exigem sessão de sócio | [01](01-infraestrutura-config.md) |
+| `proxy.ts` | O antigo `middleware.ts` (nome novo no Next 16; não confundir com o proxy `/api/backend`): rotas que exigem sessão de sócio | [01](01-infraestrutura-config.md) |
 | `public/images/` | Logos, carrossel do login (também usado como foto de esporte), mapa | [11](11-ui-compartilhada.md) |
 
 ## 4. Índice dos módulos
@@ -101,7 +101,7 @@ Regras de ouro dessa arquitetura:
 
 ## 5. Fluxo principal do sócio (ponta a ponta)
 
-1. Acessa `/` sem sessão → **página de boas-vindas** (`public-home.tsx`: Entrar, RePET, Eventos; `/` fica fora do matcher). Rota protegida sem sessão → `middleware.ts` redireciona para `/login?callbackUrl=...`.
+1. Acessa `/` sem sessão → **página de boas-vindas** (`public-home.tsx`: Entrar, RePET, Eventos; `/` fica fora do matcher). Rota protegida sem sessão → `proxy.ts` redireciona para `/login?callbackUrl=...`.
 2. Login (`AuthSidebar`): CPF + senha → **senha vira SHA-256 no cliente** → `signIn('credentials')` → `authorize` chama `POST login` na Lara → JWT NextAuth guarda `accessToken` da Lara + dados do sócio.
 3. Home (`/`): `GET places/group` → grade de esportes (categoria `esportiva`). Banner da luz aparece se a Lara disser que há quadra aberta.
 4. `/places/<esporte>-<id>`: seletor de datas + `POST places/` (`group_id`, `member_id`, `date`) → quadras com `available_slots` e limite do sócio. Repolling 30 s.
@@ -117,7 +117,7 @@ Regras de ouro dessa arquitetura:
 - **Estilo**: identidade visual v4 (grená, tokens com tema claro/escuro, cor por módulo) — leia [14-identidade-visual.md](14-identidade-visual.md) antes de mexer em tela. CSS Modules em `styles/`, cor-tema `var(--grena)`, peças compartilhadas em `app/components/UI/`. Ícones: FontAwesome. Avisos: `react-toastify` (`toast.*`) — **somente no cliente**.
 - **Páginas de sócio são client components** que buscam dados no `useEffect` via `API_CONSUME`. As áreas `/aprovacao` e `/painel` são o oposto (Server Components, nenhum fetch no cliente para a Lara) — não misture os padrões.
 - **Ao adicionar endpoint da Lara chamado do cliente**: (1) inclua a regex na allowlist do proxy; (2) decida público × autenticado; (3) se precisar do sócio, nunca aceite `member_id` do cliente como autoridade — a Lara usa o header `Session`.
-- **Ao adicionar rota de sócio protegida**: inclua no `matcher` de `middleware.ts`.
+- **Ao adicionar rota de sócio protegida**: inclua no `matcher` de `proxy.ts`.
 - **Segredos**: `.env` contém credenciais reais (Lara, eRede, NextAuth, WhatsApp). Nunca imprima, logue ou commite valores. Logs de pagamento nunca devem conter `cardData`.
 - **Homologação (`/homolog`)**: segunda instância da branch `homolog` no mesmo domínio. **Nunca use caminho absoluto** (`'/api/...'`, `'/images/...'`, `callbackUrl: '/login'`, `path` de cookie) sem `comBase` de `utils/base-path.ts` — `<Link>`, `router.push` e `redirect()` já prefixam sozinhos. Ver [01](01-infraestrutura-config.md#homologação-homolog).
 - **Módulos ainda não liberados em produção** (hoje só espaços sociais; Eventos — ingressos + torneios — foi liberado em 2026-11-04 e o painel em 2026-12-29): [utils/modulos.ts](../../utils/modulos.ts). Na homologação aparecem; em produção somem só as **entradas** (menu, abas e atalhos da home, portas da página pública, avisos do perfil) — as páginas seguem acessíveis por URL. Entrada nova de um desses módulos fora da pasta dele passa por `moduloVisivel(...)`. Liberar = tirar da lista. Ver [01](01-infraestrutura-config.md#módulos-não-liberados-em-produção).

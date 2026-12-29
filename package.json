@@ -2,11 +2,14 @@
   "name": "clubeel",
   "version": "0.1.0",
   "private": true,
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
-    "dev": "next dev --turbo",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "vitest run",
     "test:e2e": "playwright test"
   },
@@ -17,7 +20,7 @@
     "@fortawesome/react-fontawesome": "^0.2.2",
     "crypto-js": "^4.2.0",
     "jsqr": "^1.4.0",
-    "next": "15.5.28",
+    "next": "16.5.3",
     "next-auth": "^4.24.15",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.1.1",
@@ -28,14 +31,13 @@
     "sharp": "^0.35.5"
   },
   "devDependencies": {
-    "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.55.0",
     "@types/crypto-js": "^4.2.2",
     "@types/node": "^20.19.43",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "15.5.28",
+    "eslint-config-next": "16.5.3",
     "typescript": "^5",
     "vitest": "^3.2.4"
   },
